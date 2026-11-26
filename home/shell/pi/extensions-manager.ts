@@ -1,48 +1,21 @@
 // extensions-manager.ts — pi 个人扩展:项目级(本地)插件与插件组管理
 //
-// 契约锚点(按 pi 1.5.0 的 dist 复核; 升级 pi 后按下列名称复核, 不要只对照 dist 行号)。
-//   1.1.0 → 1.2.0 复核: 用到的符号与锚点均未变, 变更点与本文件无关。
-//     * 类型面: 包根新增 BeforeAgentStartUserEvent/BeforeAgentStartCustomEvent (BeforeAgentStartEvent
-//       变联合类型)、ToolDefinition.reachesTools、ToolNamespace.aliases; Settings 等类型挪到
-//       settings-schema.ts。本文件用的 DefaultPackageManager、SettingsManager (类体逐字节相同)、
-//       ExtensionAPI、ExtensionCommandContext、registerCommand、getArgumentCompletions、
-//       ctx.isProjectTrusted 均未变。
-//     * 行为面 (C 级锚点): dist/utils/git.js 与 package-manager.d.ts 逐字节相同; package-manager.js
-//       只多 3 处 normalizePath, 引用的 stdio 选择仍在第 2145 行, getPackageIdentity 与
-//       removeAndPersist 未动; interactive-mode.js 第 603 行 (preserveScreen) 未动; pi-tui 的
-//       TuiStopOptions.preserveScreen、AutocompleteItem 与 PackageSource 结构未变。
-//   1.3.0 → 1.4.0 复核 (对照 npm 包 1.4.0 的 dist, 2026-10-22): 本文件无需改动。
-//     * 包根导出面 (DefaultPackageManager、SettingsManager、CONFIG_DIR_NAME、getAgentDir、
-//       ExtensionCommandContext、registerCommand、getArgumentCompletions) 与 package.json 的
-//       bin/exports 均不变。
-//     * C 级锚点: dist/core/package-manager.js、dist/core/settings-manager.js、dist/utils/git.js
-//       与 1.3.0 逐字节相同 (子进程 stdio 选择仍在 package-manager.js 第 2145 行);
-//       interactive-mode.js 的 preserveScreen 仍在第 603 行, 其改动 (扩展对话框改为栈式,
-//       修复并发对话框 promise 不 settle) 不触及本文件 §3 的子进程 stdio / TUI 暂停逻辑。
-//   1.4.0 → 1.5.0 复核: 本文件无需改动。
-//     * 导出面与类型面: 包根导出 (DefaultPackageManager、SettingsManager、CONFIG_DIR_NAME、
-//       getAgentDir、ExtensionAPI、ExtensionCommandContext、PackageManager、ProgressEvent)、
-//       package.json 的 bin/exports、ExtensionAPI / ExtensionCommandContext 类型均未变
-//       (settings schema 只新增键)。
-//     * C 级锚点: normalizeGitSource、normalizePath/resolvePath、ConfiguredPackage、子进程
-//       stdio 选择、preserveScreen 与 pi-tui 的 TuiStopOptions/stop/start/requestRender 均未变;
-//       preserveScreen 改为读 this.renderer.mode (见下)。1.5.0 的安装失败处理、npm 参数与
-//       工具参数校验改动不触及本文件。
+// 契约锚点(本文件用到的 pi 内部符号与行为; 升级 pi 后按名称复核, 不要只对照 dist 行号):
 //   A 级——官方 prose/示例明确背书:pi.registerCommand/getArgumentCompletions(docs/extensions.md、
 //     examples/extensions/commands.ts);ctx.cwd/mode/hasUI/reload(docs/extensions.md、
-//     docs/rpc-extension-ui.md,类型为包根导出的 ExtensionCommandContext);
-//     ctx.ui.notify/confirm/custom/setStatus(docs/tui.md、examples/extensions/*);
-//     CONFIG_DIR_NAME/getAgentDir(examples/extensions/provider-payload.ts、preset.ts、
-//     subagent/agents.ts,以及 CHANGELOG 里公共 API 导出条目;agent 目录默认 ~/.pi/agent、可被
-//     PI_CODING_AGENT_DIR 覆盖的语义见 docs/configuration.md、docs/environment-variables.md);
-//     pi install 的源语法与身份语义(docs/packages.md);
-//     jiti 直跑 TS 与用户扩展目录(docs/extensions.md);--approve(docs/cli.md)。
+//     docs/rpc-extension-ui.md);ctx.ui.notify/confirm/custom/setStatus(docs/tui.md、
+//     examples/extensions/*);CONFIG_DIR_NAME/getAgentDir 与 PI_CODING_AGENT_DIR 覆盖 agent 目录
+//     的语义(docs/configuration.md、docs/environment-variables.md);pi install 的源语法与身份
+//     语义(docs/packages.md);jiti 直跑 TS 与用户扩展目录(docs/extensions.md);--approve(docs/cli.md)。
 //   B 级——仅包根导出面(含类型注释),无 prose 文档:DefaultPackageManager/PackageManager/
 //     ProgressEvent/SettingsManager、SettingsManagerCreateOptions.projectTrusted、
 //     RegisteredCommand、ctx.isProjectTrusted()。
-//   C 级——依赖 dist 内部行为或本文件近似实现:§2 的身份/路径近似与本地 CompletionItem 对
-//     @earendil-works/pi-tui AutocompleteItem 的结构近似、§3 的子进程 stdio/TUI 暂停、
-//     §4 依赖 removeAndPersist 先卸载实体再匹配声明的顺序与 ConfiguredPackageRef 的结构推导。
+//   C 级——依赖 dist 内部行为或本文件近似实现:@earendil-works/pi-tui AutocompleteItem 的结构
+//     近似、§3 的子进程 stdio/TUI 暂停、§4 依赖 removeAndPersist 先卸载实体再匹配声明的顺序
+//     与 ConfiguredPackageRef 的结构推导。
+//   复核记录:1.2.0–1.5.0 逐版核对未触及上述符号;1.6.1 核对时 §2–§4 用到的包根导出
+//     (DefaultPackageManager、SettingsManager、CONFIG_DIR_NAME、getAgentDir、
+//     ExtensionCommandContext、PackageManager、ProgressEvent)仍在 src/index.ts。
 // 注意:本文件由 pi 经 jiti 直跑,仓库无 typecheck/CI;类型层面的保护只有手动跑 tsc 时才生效。
 //
 // 范围:仅管理声明于 <项目>/<CONFIG_DIR_NAME>(默认 .pi)/settings.json 的本地插件;用户级插件请用 pi 原生
@@ -51,7 +24,7 @@
 //
 // ── 使用方法 ──
 //
-// 1. 安装(单文件个人扩展):把本文件拷贝或软链到 pi agent 目录下的 extensions/(默认
+// 1. 安装(单文件个人扩展):把本文件软链到 pi agent 目录下的 extensions/(默认
 //    ~/.pi/agent/extensions/,agent 目录可用 PI_CODING_AGENT_DIR 覆盖)即可,
 //    pi 启动时自动经 jiti 直接运行 TS 源码,无需编译;对所有项目生效。
 //    开发期可单次加载:pi --extension /path/to/extensions-manager.ts
@@ -71,10 +44,7 @@
 //      全局 pi agent 目录下的 extension-groups.json(默认 ~/.pi/agent/extension-groups.json)
 //      项目 <项目>/<CONFIG_DIR_NAME>(默认 .pi)/extension-groups.json
 //    {
-//      "coding": {
-//        "description": "编码集合",
-//        "packages": ["npm:pi-lens"]
-//      }
+//      "coding": { "description": "编码集合", "packages": ["npm:pi-lens"] }
 //    }
 //    packages 内的相对本地路径按项目根解析(与 pi install 输入语义一致;settings.json
 //    里 pi 写回的相对路径则以项目的 <CONFIG_DIR_NAME>(默认 .pi)为基准)。
