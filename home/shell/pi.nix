@@ -303,9 +303,8 @@ in
       # settings.json 可写 (见上方 mutableSettings)。
       collapseChangelog = true;
 
-      # 安装/更新遥测 (默认 true): 版本真正变化后 POST 一次匿名版本到 pi.dev/api/report-install;
-      # 同一开关也控制 provider 归属头, 关掉纯属隐私取舍。
-      enableInstallTelemetry = false;
+      # 遥测: pi 1.7.0 移除了安装/更新上报与开关 (enableInstallTelemetry / PI_TELEMETRY),
+      # provider 归属头改为无条件发送, 已无从配置, 故此处不声明。
 
       # kitty 标签页显示进度 (OSC 9;4)
       terminal.showTerminalProgress = true;
