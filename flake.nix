@@ -89,6 +89,7 @@
               # 让 Home Manager 复用 NixOS 全局的 pkgs 实例 (包含允许 non-free 的设置)
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
+              home-manager.backupFileExtension = "hm-backup";
 
               # 将所有的 inputs 传递给各个 .nix 模块
               home-manager.extraSpecialArgs = { inherit inputs username; };
@@ -123,6 +124,7 @@
               # 让 Home Manager 复用 NixOS 全局的 pkgs 实例 (包含允许 non-free 的设置)
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
+              home-manager.backupFileExtension = "hm-backup";
 
               # 将所有的 inputs 传递给各个 .nix 模块
               home-manager.extraSpecialArgs = { inherit inputs username; };

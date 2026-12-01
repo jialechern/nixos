@@ -23,7 +23,7 @@
     overskride # 蓝牙管理
     loupe # 图片查看器
     libnotify # 通知库
-    firefox
+    # Firefox 由 home/desktop/firefox.nix 安装和管理
     seahorse # 图形化 keyring 管理工具
     keepassxc # 密码管理器
     otpclient # 临时密码生成(双因素认证)工具

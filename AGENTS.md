@@ -112,6 +112,23 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   `/nix/store/*-home-manager-files/.config/nvim/`, which chain into the
   `/nix/store/*-nvim-config-checked/` tree.
 
+## Firefox config
+
+- `home/desktop/firefox.nix` (imported by `home/desktop.nix`) owns Firefox:
+  `programs.firefox` installs the package and manages profile `default`
+  (`nix-managed`), so do not re-add `firefox` in `applications.nix`.
+- `configPath` is pinned to `${config.xdg.configHome}/mozilla/firefox` because
+  HM still defaults to the legacy `~/.mozilla/firefox`. Settings are emitted as
+  `user.js`, re-read every start: updates do not erase them, but GUI edits to the
+  same prefs are overwritten on the next start.
+- `languagePacks = [ "zh-CN" ]` is downloaded through a policy at runtime, so
+  first launch needs network. Proxy prefs derive from `machine.proxy`;
+  `network.proxy.type` is `0` when `machine.proxy.enable = false`.
+- `home-manager.backupFileExtension = "hm-backup"` (both hosts in `flake.nix`)
+  backs up an existing `profiles.ini` instead of aborting activation. The old
+  `rq64g7b8.default` profile is untouched; bookmarks/passwords need manual copy
+  or Firefox Sync.
+
 ## Gotchas
 
 - **Optional modules are toggled by file existence, not flake edits.** These
@@ -137,7 +154,8 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   `sops secrets/<dir>/<file>.yaml`. Encrypted files are committed; never add
   plaintext secrets.
 - **Proxy dependence**: the HTTP proxy is declared once in `modules/proxy.nix`
-  (`machine.proxy.{enable,clientHost,httpPort,noProxy,lanListen}` plus the derived
+  (`machine.proxy.{enable,clientHost,httpPort,noProxy,lanListen,fakeIpRanges}`
+  plus the derived
   read-only `httpUrl` / `noProxyString` / `env`). Consumers reference those and
   never hardcode `127.0.0.1:7897`: `modules/nix-config.nix` (nix-daemon env),
   `modules/steam.nix` (`pkgs.steam.override { extraEnv = config.machine.proxy.env; }`),

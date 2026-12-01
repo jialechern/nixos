@@ -2,9 +2,6 @@
 #
 # 契约（端口/地址/no_proxy/镜像）在 modules/proxy.nix；本文件只负责后端
 # 安装/启动。换后端时只改这里，不动契约；GUI 配置不在 Nix 里。
-#
-# Clash Verge 默认 Mixed Port 与 proxy.nix 的 httpPort 一致；改 GUI 端口时
-# 必须同步 proxy.nix。
 { config, lib, pkgs, ... }:
 
 {
