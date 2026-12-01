@@ -387,7 +387,11 @@ in
   home.file = {
     # pi-web-access 搜索配置 (数据在 ./pi/extensions/web-search.nix, 带键级注释与出处);
     # 凭据复用 sops 注入的 $TAVILY_API_KEY / $FIRECRAWL_API_KEY, 请求时解析。
-    ".pi/agent/web-search.json".text = builtins.toJSON (import ./pi/extensions/web-search.nix);
+    ".pi/agent/web-search.json".text = builtins.toJSON (
+      import ./pi/extensions/web-search.nix {
+        fakeIpRanges = osConfig.machine.proxy.fakeIpRanges;
+      }
+    );
 
     # rpiv-todo 配置: 折叠面板的快捷键。默认 ctrl+shift+t, 本机为 ctrl+shift+f —— 两者
     # 都被 kitty 拦截 (new_tab / toggle_fullscreen), pi 收不到, 折叠功能目前实际不可用;

@@ -25,4 +25,4 @@
 ## 本机
 
 - 本机是 NixOS；临时工具用 `nix shell nixpkgs#<pkg>` 或 `nix run nixpkgs#<pkg>`。
-- 构建或联网失败先确认 v2raya 在运行（`systemctl status v2raya`）。
+- 构建或联网失败先确认 Clash Verge 已启动并监听代理端口（`pgrep -a clash-verge`；`ss -ltnp | grep 7897`）。

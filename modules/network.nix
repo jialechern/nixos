@@ -5,6 +5,9 @@
 }:
 
 {
+  # TUN 模式需要 tun 模块；显式声明，避免新机器/新内核缺失。
+  boot.kernelModules = [ "tun" ];
+
   # 通过 nmcli 或 nmtui 交互式配置网络连接
   networking.networkmanager.enable = true;
 
@@ -42,7 +45,7 @@
     22 # SSH (openssh 也会自动放, 这里显式声明维护意图)
   ]
   ++ lib.optional (config.machine.proxy.enable && config.machine.proxy.lanListen) (
-    # 局域网设备经由此机代理上网 (需在 v2raya 的 GUI 里把监听地址改为 0.0.0.0);
+    # 局域网设备经由此机代理上网 (需在当前代理后端的 GUI 里开启 Allow LAN);
     # 端口号定义在 modules/proxy.nix, 不要写死
     config.machine.proxy.httpPort
   );
@@ -60,7 +63,7 @@
   # networking.nameservers = [ "8.8.8.8" "2001:4860:4860::8888" ];
 
   # # 只有当你确实有“本地 DNS 代理/转发器”时，才考虑插入它
-  # # 例如 v2rayA/xray 提供的本地监听端口
+  # # 例如当前代理后端提供的本地监听端口
   # networking.networkmanager.insertNameservers = [ "127.0.0.1" ];
 
   # 配置网络代理(如有必要)

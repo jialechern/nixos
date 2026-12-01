@@ -172,7 +172,7 @@
 
 5. 重启 `reboot`
 6. 再次构建前, 如果希望使用存放在配置仓库里的私密数据, 可以将对应的加密密钥存放在 `~/.config/sops/age/keys.txt`. 该私钥由 `age-keygen` 生成(流程见 `.sops.yaml` 顶部注释), 应当**离线备份** —— 仓库里只有公钥, 它一旦丢失, `secrets/` 里的密文就无法恢复; 轮换密钥 = `age-keygen -o new.key` → 把新公钥写进 `.sops.yaml` → `sops updatekeys secrets/**`
-7. 重启后如果 `v2raya` 已经正常开启, 则可以导入节点并开启透明代理, 并将刚刚移出的需要透明代理才可以构建的 nix 配置文件重新放回原本的位置, 并使用 `sudo nixos-rebuild switch --flake <flake.nix-path>#<host-name> --option store daemon` 再次构建
+7. 重启并登录桌面后 Clash Verge 会自启。首次打开时导入 AnyTLS 订阅，确认 Mixed Port 与 `machine.proxy.httpPort` 一致（默认 7897），按需开启 System Proxy；透明代理只需在 GUI 开启 TUN。随后把刚刚移出的需要透明代理才可以构建的 nix 配置文件重新放回原本的位置, 并使用 `sudo nixos-rebuild switch --flake <flake.nix-path>#<host-name> --option store daemon` 再次构建
 ### 安装交换空间(`Btrfs` 事后补救版)
 1. 挂载 `Btrfs` 顶层视图并创建用于交换分区的字卷
     ```zsh,bash

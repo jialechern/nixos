@@ -23,15 +23,16 @@ in
   # 本机出网配置的单一事实源: 代理端口/地址/no_proxy 与包管理器镜像地址
   # 只在这里出现一次, 其它模块一律引用
   # (参考 nixpkgs 自己的 networking.proxy.default + 派生字段 的范式, 见
-  # nixos/modules/config/networking.nix:77-157)。代理软件本身的装配仍在
-  # modules/service.nix 里, 本文件对"用 v2raya 还是 mihomo"无感知。
+  # nixos/modules/config/networking.nix:77-157)。具体后端的装配在
+  # modules/proxy-backend.nix 里, 本文件对后端实现无感知。
   options.machine.proxy = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
         总开关: 关掉后 env 退化为空, 所有消费方 (steam、nix-daemon) 随之不再
-        注入代理, 不必逐个注释。
+        注入代理, 不必逐个注释。注意它不会停止 modules/proxy-backend.nix 里的
+        代理后端, 也不会关闭 TUN; 那只由后端/GUI 控制。
       '';
     };
 
@@ -46,10 +47,10 @@ in
 
     httpPort = lib.mkOption {
       type = lib.types.port;
-      default = 20172;
+      default = 7897;
       description = ''
-        HTTP 代理端口, 必须与 v2raya 设置里的 HTTP 端口一致。v2raya 的端口只能在
-        它的 GUI 里改, 所以改这里之后必须同步 GUI, 否则所有消费方都会指向死端口。
+        HTTP/Mixed 代理端口，默认 7897 与 Clash Verge 一致。必须与后端
+        实际监听端口一致；后端端口只能在 GUI 改，改这里后要同步 GUI。
       '';
     };
 
@@ -67,7 +68,16 @@ in
       default = true;
       description = ''
         是否同时允许局域网设备经本机代理上网 (决定防火墙是否放行 httpPort)。
-        打开时还需在 v2raya 的 GUI 里把监听地址改为 0.0.0.0。
+        打开时还需在当前代理后端的 GUI 里开启 Allow LAN。
+      '';
+    };
+
+    fakeIpRanges = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = ''
+        当前后端在 TUN/fake-IP 模式下使用的合成地址段；未启用时为空。
+        由后端设置；消费者（如 pi 的 SSRF 防护）可据此精确豁免，不要写死具体网段。
       '';
     };
 

@@ -5,15 +5,6 @@
   ...
 }:
 
-let
-  v2rayAssets = pkgs.symlinkJoin {
-    name = "v2ray-assets";
-    paths = [
-      pkgs.v2ray-geoip
-      pkgs.v2ray-domain-list-community
-    ];
-  };
-in
 {
   # 列出您想要启用的服务:
   # --- ssh ---
@@ -35,17 +26,7 @@ in
   # 电源管理
   services.tlp.enable = true;
 
-  # 代理工具
-  services.v2raya = {
-    enable = true;
-    # --- 把内核换成 xray ---
-    cliPackage = pkgs.xray;
-  };
-
-  # --- 注入对应的 dat 数据库 ---
-  systemd.services.v2raya.environment = {
-    V2RAYA_V2RAY_ASSETSDIR = "${v2rayAssets}/share/v2ray";
-  };
+  # 代理后端见 modules/proxy-backend.nix
 
   # --- 虚拟机 ---
   # 启用 libvirt 服务

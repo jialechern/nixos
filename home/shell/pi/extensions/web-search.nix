@@ -5,6 +5,7 @@
 # 包来源: extension-groups.nix 的 init 组里的 npm:pi-web-access (按项目装配, 不进全局)。
 # 凭据: tavilyApiKey / firecrawlApiKey 写成 $VAR, 请求时从环境变量解析; 变量由 pi.nix
 #   的包装脚本启动时从 sops 密钥文件读出并导出。
+{ fakeIpRanges ? [ ] }:
 {
   # --- 搜索凭据 ---
   # 显式写出便于自文档化; 环境变量优先级高于此处的字面值
@@ -88,6 +89,8 @@
   video.enabled = true;
 
   # --- SSRF ---
-  # 保持默认为空: 本机 v2raya 未使用 TUN/fake-IP (公共域名解析到真实 IP),
-  # 无需豁免 198.18.0.0/15 等保留段; 保留完整 SSRF 防护
+  # fake-IP 段由 pi.nix 从 machine.proxy.fakeIpRanges 注入，这里不写死具体网段。
+  ssrf = {
+    allowRanges = fakeIpRanges;
+  };
 }

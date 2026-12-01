@@ -36,9 +36,7 @@
     qemu # QEMU 本体
     dnsmasq # 默认虚拟网络需要
     virtiofsd # 共享文件夹支持
-    # 网络代理工具内核
-    v2ray
-    xray
+    # 网络代理工具内核（应急/实验；日常由 Clash Verge 提供）
     sing-box
     # 文件系统工具
     btrfs-progs

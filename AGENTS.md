@@ -139,7 +139,7 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
 - **Proxy dependence**: the HTTP proxy is declared once in `modules/proxy.nix`
   (`machine.proxy.{enable,clientHost,httpPort,noProxy,lanListen}` plus the derived
   read-only `httpUrl` / `noProxyString` / `env`). Consumers reference those and
-  never hardcode `127.0.0.1:20172`: `modules/nix-config.nix` (nix-daemon env),
+  never hardcode `127.0.0.1:7897`: `modules/nix-config.nix` (nix-daemon env),
   `modules/steam.nix` (`pkgs.steam.override { extraEnv = config.machine.proxy.env; }`),
   `modules/network.nix` (firewall, gated by `enable && lanListen`) and
   `home/shell/proxychains.nix` (via `osConfig`, which Home Manager injects for
@@ -151,11 +151,20 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   `source` replacement, and `home/dev/nodejs.nix` / `home/shell/pi.nix` read
   `npmRegistry` (`.npmrc` `registry=` and pi's `npmCommand`), all via `osConfig`;
   cargo/npm mirrors are config files rather than env vars, so they cannot be
-  pushed through `toolchainEnv`. `grep -rn 20172 --include='*.nix'`
-  must only hit `modules/proxy.nix`; the port itself is still set in v2raya's GUI,
-  so changing it means changing it in both places. Some packages (and sops) only
-  build via the proxy; if a build fails on network fetch and it is down, temporarily
-  remove the `*-require-proxy` files or `sops.nix` rather than editing proxy config.
+  pushed through `toolchainEnv`. The backend is installed by
+  `modules/proxy-backend.nix` (`programs.clash-verge`), separate from the
+  contract, so switching backends does not touch `machine.proxy`.
+  `machine.proxy.enable` only controls env; it does not stop Clash Verge or
+  disable TUN. TUN needs `serviceMode`/`tunMode` plus the GUI toggle; `tunMode`
+  relaxes `checkReversePath` to `loose`. TUN fake-IP ranges flow from
+  `machine.proxy.fakeIpRanges` into pi's `ssrf.allowRanges`; keep them in sync
+  with the GUI. `web-search.nix` stays backend-agnostic.
+  `grep -rn 7897 --include='*.nix'` must only hit
+  `modules/proxy.nix`; the port itself still has to match Clash Verge's GUI Mixed
+  Port, so changing it means changing it in both places. Some packages (and sops)
+  only build via the proxy; if a build fails on network fetch and it is down,
+  temporarily remove the `*-require-proxy` files or `sops.nix` rather than editing
+  proxy config.
 - **Build-time network fetches only see the daemon's environment.** Nix injects
   impure env vars into the sandbox from the process that performs the build, and
   only those a derivation whitelists via `impureEnvVars` (nixpkgs' go module FOD

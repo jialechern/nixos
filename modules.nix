@@ -16,6 +16,8 @@
     ./modules/network.nix
     # 引入本机出网配置的单一事实源 (代理端口/地址/no_proxy 与镜像地址只在此定义)
     ./modules/proxy.nix
+    # 当前代理后端 (Clash Verge); 换后端只改这个文件, 不动 proxy.nix 的契约
+    ./modules/proxy-backend.nix
     # 引入基本外设配置
     ./modules/peripherals.nix
     # 引入时区与语言配置
