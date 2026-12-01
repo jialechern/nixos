@@ -117,17 +117,49 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
 - `home/desktop/firefox.nix` (imported by `home/desktop.nix`) owns Firefox:
   `programs.firefox` installs the package and manages profile `default`
   (`nix-managed`), so do not re-add `firefox` in `applications.nix`.
-- `configPath` is pinned to `${config.xdg.configHome}/mozilla/firefox` because
-  HM still defaults to the legacy `~/.mozilla/firefox`. Settings are emitted as
-  `user.js`, re-read every start: updates do not erase them, but GUI edits to the
-  same prefs are overwritten on the next start.
+- `configPath` is pinned to `${config.xdg.configHome}/mozilla/firefox`: with
+  `home.stateVersion = "25.11"` HM still defaults to `~/.mozilla/firefox`, and
+  the absolute pin also makes the wrapper export `MOZ_APP_DATA` (keep the pin
+  after the 26.05 default switch too). Without it HM and Firefox can use
+  different profile roots. Settings are emitted as `user.js` and re-read every
+  start: updates win over GUI edits, but deleting a line does not reset it — the
+  old value stays in `prefs.js` until reset in `about:config`.
+- `~/.config/mozilla/firefox/profiles.ini` is a read-only store symlink, so
+  `about:profiles` / `firefox -P` cannot persist changes; add/rename profiles in
+  `home/desktop/firefox.nix` and rebuild. `home.activation` forces `nix-managed`
+  to `0700`.
 - `languagePacks = [ "zh-CN" ]` is downloaded through a policy at runtime, so
   first launch needs network. Proxy prefs derive from `machine.proxy`;
-  `network.proxy.type` is `0` when `machine.proxy.enable = false`.
-- `home-manager.backupFileExtension = "hm-backup"` (both hosts in `flake.nix`)
-  backs up an existing `profiles.ini` instead of aborting activation. The old
-  `rq64g7b8.default` profile is untouched; bookmarks/passwords need manual copy
-  or Firefox Sync.
+  `network.proxy.type` is `0` when `machine.proxy.enable = false` (TUN may still
+  route traffic). The extra `.aixuexi.com,.xiaogj.com` bypass is Firefox-local,
+  deliberately not in `machine.proxy.noProxy`.
+- `home.backupFileExtension = "hm-backup"` in `home.nix` applies to all
+  HM-managed files. On a conflict the existing file is renamed to
+  `<path>.hm-backup`; if that path already exists, activation aborts
+  (`home.overwriteBackup` is unset), so remove the stale backup first.
+
+### Firefox profile migration / rollback
+
+- The old profile (e.g. `rq64g7b8.default`) is orphaned but intact;
+  `nix-managed` is live and already has data written since the switch. Quit
+  Firefox and back up both directories first. Do **not** `cp -a`/`rsync -a` the
+  old profile over `nix-managed`: it overwrites live data, replaces the
+  read-only `user.js`/`.keep` store symlinks, and copies install-path-tied
+  `extensions*`/`addons.json`.
+- Copy only what you need: `places.sqlite` (delete `places.sqlite-wal/-shm`
+  first; this **replaces** the new bookmarks/history), `logins.db` + `key4.db`
+  together (passwords; both or neither, and this replaces passwords saved since
+  the switch), optionally `cert9.db` + `pkcs11.txt`, `formhistory.sqlite`,
+  `permissions.sqlite`, `cookies.sqlite`, `sessionstore.jsonlz4`. Never copy
+  `user.js`/`.keep`, `profiles.ini`, `prefs.js`, `compatibility.ini`,
+  `lock`/`.parentlock`, `times.json`, `extensions*`/`addons.json` (reinstall
+  extensions), or `signedInUser.json` (sign in to Sync instead). Use Firefox
+  Sync or bookmark export/import if you need to merge rather than replace.
+- Rollback: quit Firefox, comment out `./desktop/firefox.nix` in
+  `home/desktop.nix`, re-add `firefox` to `applications.nix`, rebuild. Activation
+  removes the `profiles.ini` symlink; copy `profiles.ini.hm-backup` back, keeping
+  its `StoreID` paired with `Profile Groups/*.sqlite`. Do not restore it while
+  `firefox.nix` is enabled — the existing `.hm-backup` makes activation abort.
 
 ## Gotchas
 
@@ -159,9 +191,10 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   read-only `httpUrl` / `noProxyString` / `env`). Consumers reference those and
   never hardcode `127.0.0.1:7897`: `modules/nix-config.nix` (nix-daemon env),
   `modules/steam.nix` (`pkgs.steam.override { extraEnv = config.machine.proxy.env; }`),
-  `modules/network.nix` (firewall, gated by `enable && lanListen`) and
-  `home/shell/proxychains.nix` (via `osConfig`, which Home Manager injects for
-  every HM module — see its `nixos/common.nix`). The file is also the single source
+  `modules/network.nix` (firewall, gated by `enable && lanListen`),
+  `home/shell/proxychains.nix` (via `osConfig`, which Home Manager injects into
+  every module — see its `nixos/common.nix`) and `home/desktop/firefox.nix`
+  (Firefox `user.js` proxy prefs, also via `osConfig`). It is also the single source
   for the package-manager mirrors (direct, unaffected by `enable`): `goProxy`,
   `cratesIoIndex` and `npmRegistry`, plus the derived read-only `toolchainEnv`
   (currently only `GOPROXY`), which `modules/nix-config.nix` `unionOfDisjoint`s

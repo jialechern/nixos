@@ -19,8 +19,15 @@
   # 本仓库受此值门控的已知项 (与 system.stateVersion 无关):
   #  - xdg.userDirs.setSessionVariables 默认值翻转 (下方 xdg.userDirs 已显式声明保留旧默认);
   #  - programs.zsh.dotDir 迁移: xdg.enable 下默认从 $HOME 迁到 ~/.config/zsh,
-  #    .zshrc / .zsh_history 随之迁移 (本仓库未开 xdg.enable, 暂不受影响)。
+  #    .zshrc / .zsh_history 随之迁移 (本仓库未开 xdg.enable, 暂不受影响);
+  #  - programs.firefox.configPath 默认值: 25.11 为 .mozilla/firefox,
+  #    26.05 起为 .config/mozilla/firefox; firefox.nix 的绝对 pin 还负责
+  #    wrapper 的 MOZ_APP_DATA, 升版时不要删掉它。
   home.stateVersion = "25.11"; # 请在更改前阅读注释
+
+  # 全局冲突备份: HM 管理路径冲突时先改名为 <path>.hm-backup；已有同名
+  # 备份仍会中止。
+  home.backupFileExtension = "hm-backup";
 
   # 已经通过 follows 确保了 home-manager 和 nixpkgs 的兼容性
   # 为防止出现版本检查导致的警告, 禁用版本检查
