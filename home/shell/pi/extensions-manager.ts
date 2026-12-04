@@ -13,9 +13,9 @@
 //   C 级——依赖 dist 内部行为或本文件近似实现:@earendil-works/pi-tui AutocompleteItem 的结构
 //     近似、§3 的子进程 stdio/TUI 暂停、§4 依赖 removeAndPersist 先卸载实体再匹配声明的顺序
 //     与 ConfiguredPackageRef 的结构推导。
-//   复核记录:1.2.0–1.5.0 逐版核对未触及上述符号;1.6.1 核对时 §2–§4 用到的包根导出
-//     (DefaultPackageManager、SettingsManager、CONFIG_DIR_NAME、getAgentDir、
-//     ExtensionCommandContext、PackageManager、ProgressEvent)仍在 src/index.ts。
+//   复核记录:1.6.1 核对时 §2–§4 用到的包根导出(DefaultPackageManager、SettingsManager、
+//     CONFIG_DIR_NAME、getAgentDir、ExtensionCommandContext、PackageManager、ProgressEvent)
+//     仍在 src/index.ts;1.8.0 复核结果相同,各段"升级复核"指出的 dist 行为也未变。
 // 注意:本文件由 pi 经 jiti 直跑,仓库无 typecheck/CI;类型层面的保护只有手动跑 tsc 时才生效。
 //
 // 范围:仅管理声明于 <项目>/<CONFIG_DIR_NAME>(默认 .pi)/settings.json 的本地插件;用户级插件请用 pi 原生
@@ -248,7 +248,7 @@ export function parseNpmName(spec: string): string {
  *   本文件一律按协议 URL 处理;
  * - IPv6 带端口(如 `ssh://git@[::1]:2222/u/r`)的端口剥离不完整。
  * docs/packages.md 列出的形态(npm: / `git:github.com/example/pi-tools@v1` 这类点号 host / 裸协议 URL /
- * 本地路径)已逐条对齐 1.1.0。
+ * 本地路径)已按 pi 1.8.0 的 parseGitUrl 逐条核对。
  * 复核:dist/utils/git.js 的 parseGitUrl/splitRef、dist/core/package-manager.js 的 getPackageIdentity。
  */
 export function normalizeGitSource(source: string): string {
@@ -517,7 +517,7 @@ function createPackageManager(ctx: ExtensionCommandContext): DefaultPackageManag
     projectTrusted: true,
   });
   const pm = new DefaultPackageManager({ cwd: ctx.cwd, agentDir, settingsManager });
-  // 子进程输出(C 级:B 级导出面未定义此项行为,以下均按 1.1.0 dist 实现):
+  // 子进程输出(C 级:B 级导出面未定义此项行为,以下均按 1.8.0 源码实现):
   // pi 只在非交互模式调 takeOverStdout(dist/main.js + dist/core/output-guard.js;
   // 语义见 docs/json.md:"Stdout is reserved for JSONL"),而 DefaultPackageManager.spawnCommand 的
   // stdio 选择是 isStdoutTakenOver() ? ["ignore", 2, 2] : "inherit"
@@ -554,7 +554,7 @@ function createPackageManager(ctx: ExtensionCommandContext): DefaultPackageManag
 /**
  * 在 TUI 模式下暂停界面执行 run,把终端让给 npm/git 子进程;其余模式直接执行。
  *
- * 依据(公开接口/官方示例;括号内为 1.1.0 实现细节,升级复核):
+ * 依据(公开接口/官方示例;括号内为 1.8.0 实现细节,升级复核):
  * - 取 TUI 引用走 ctx.ui.custom() 的工厂参数:docs/tui.md 定义的公开入口,
  *   官方示例 examples/extensions/interactive-shell.ts 就用它在扩展里跑交互式命令。
  *   工厂必须返回一个组件(render/invalidate 即可),并通过 done() 结束交互;
@@ -562,16 +562,15 @@ function createPackageManager(ctx: ExtensionCommandContext): DefaultPackageManag
  * - tui.stop()/start()/requestRender() 是 @earendil-works/pi-tui 导出的 TUI 接口方法
  *   (TuiStopOptions.preserveScreen 同在该包类型里);pi 自身的挂起、外部编辑器与全屏切换走同一套 API:
  *   外部编辑器是 stop() → start() + requestRender(true)(interactive-mode.js handleOpenExternalEditor),
- *   preserveScreen 照抄 pi 的 stopInteractiveTui()(mode === "fullscreen"; 1.5.0 起读
- *   this.renderer.mode),
+ *   preserveScreen 照抄 pi 的 stopInteractiveTui()(mode === "fullscreen",读 this.renderer.mode),
  *   handleCtrlZ 与外部编辑器只调 stop() 不传参,不要引用它们作为 preserveScreen 的依据。
  * - 判 ctx.mode === "tui" 而非 ctx.hasUI:custom() 需要真实终端
  *   (docs/rpc-extension-ui.md;rpc 模式 hasUI 也为 true)。
  * - 非 TUI(print/json/rpc)不需要暂停:这些模式已 takeOverStdout,子进程 stdout 被忽略、
  *   stderr 走 fd 2,不会污染 JSON/RPC 协议流(docs/json.md)。
  *
- * 行为:start() 自带一次非强制重绘(pi-tui tui.js:570),暂停后仍需 requestRender(true) 强制
- * 全量重绘,清掉残留的帧状态(与 pi 自身 handleCtrlZ 的恢复写法一致)。暂停窗口内子进程以
+ * 行为:start() 自带一次非强制重绘(内部调 requestRender()),暂停后仍需 requestRender(true)
+ * 强制全量重绘,清掉残留的帧状态(与 pi 自身 handleCtrlZ 的恢复写法一致)。暂停窗口内子进程以
  * stdio:"inherit" 继承终端,故 npm/git 日志直接可见(不再被捕获,失败通知里也就没有 stderr
  * 明细),私有 git 仓库可以现场输入凭据。暂停期间界面不渲染、对话不响应,不要调用 ctx.ui;
  * 需要给用户提示就直接写 stdout。

@@ -83,12 +83,6 @@ let
     done
   '';
 
-  # ---------------------------------------------------------------------------
-  # 项目级扩展集合 (extension groups): 不进全局 settings.packages, 未装配的项目零启动
-  # 成本。组定义见 ./pi/extensions/extension-groups.nix, 由 extensions-manager.ts 的
-  # /exts 在会话内装配到当前项目的 .pi/settings.json (用法与信任要求见该文件头注释)。
-  # ---------------------------------------------------------------------------
-
 in
 {
   programs.pi-coding-agent = {
@@ -247,9 +241,8 @@ in
     # pi 全局设置 (settings.json, 含全局扩展包; 上面的 mutableSettings 打开后为可写文件)
     # -------------------------------------------------------------------------
     settings = {
-      # 配置 schema 引用 (pi 1.2.0 起上游发布, 见 https://pi.dev/schemas/): 编辑器据此
-      # 校验与补全, 也记下本配置按哪版 schema 写; pi 自身用同一 schema 校验, 不合规会作为
-      # 配置诊断 (warning) 打印。
+      # 配置 schema 引用 (见 https://pi.dev/schemas/): 编辑器据此校验与补全, 也记下本配置
+      # 按哪版 schema 写; pi 运行时不校验该文件, 未知键会被忽略。
       "$schema" = "https://pi.dev/schemas/settings.schema.json";
 
       # --- 模型与思考 ---
@@ -273,9 +266,9 @@ in
         "zai-coding-cn/glm-5.3-flash" = "high";
       };
 
-      # 转录区提示: 1.6.1 起 showCacheMissNotices 拆成四个独立开关 (各自默认关闭; 更早的
-      # pi 忽略这一段), 四个全开即旧单开关的等价行为。deepseek 的 cacheRead 单价 $0.006/M
-      # 而输入 $0.3/M (约 1/50), 值得观察命中情况。
+      # 转录区提示: 1.6.1 起 showCacheMissNotices 拆成四个独立开关 (默认全关), 四个全开即
+      # 旧单开关的等价行为。deepseek 的 cacheRead 单价 $0.006/M 而输入 $0.3/M (约 1/50),
+      # 值得观察命中情况。
       notices = {
         cacheMisses = true; # 响应重新计费了很大一部分 prompt 缓存
         cacheWarming = true; # 缓存预热的开销
@@ -350,9 +343,9 @@ in
       packages = [ "npm:pi-zentui" ];
 
       # --- 默认工具集 ---
-      # builtin:codemode 注册的 codemode 工具默认 inactive (激活只有两条路: 本项显式启用,
-      # 或 MCP 服务器以 codemode 暴露时自动激活), 这里显式打开试水。"+" 表示在默认的
-      # read/bash/edit/write 上追加而非替换。
+      # builtin:codemode 注册的 codemode 工具默认 inactive, 这里显式打开试水 (MCP 服务器以
+      # codemode 暴露时 pi 也会自动激活它)。"+" 表示在默认的 read/bash/edit/write 上追加
+      # 而非替换。
       # 代价: 每次请求的稳定前缀约 +500 token (1.1.0 实测 499; 缓存命中后可忽略);
       # 收益: 脚本内并行调工具、先把大输出过滤再回传, 接 MCP 后其工具不占声明位。
       # 并发: 一个 pi 进程内所有会话共享 worker 池 (默认 2), 满员时脚本按到达顺序排队,

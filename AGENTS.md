@@ -42,11 +42,10 @@ import order and the order lands in the generated fstab (and the drv hash).
   tracks the `stable` branch, which upstream fast-forwards to the latest
   official tag; pin a `main` rev only as a temporary workaround when a
   release's Nix build fails — see `flake.nix` for why and how. All three
-  of `home-manager`, `sops-nix` and `pi` are fetched from GitHub, and `pi`
+  GitHub inputs are on the "needs a proxy on a first install" list, and `pi`
   additionally pulls a fixed-output model catalog from `pi.dev` at build time
-  (its npm dependencies come from the npm registry, pinned by `importNpmLock`),
-  so it belongs on the "needs a proxy on a first install" list
-  too (README's 网络问题 section). Unlike `sops.nix`, `home/shell/pi.nix` has no
+  (its npm dependencies come from the npm registry, pinned by `importNpmLock`);
+  see README's 网络问题 section. Unlike `sops.nix`, `home/shell/pi.nix` has no
   `pathExists` switch: it is imported unconditionally by `home/shell.nix`, so
   disabling it means commenting that import out. Per-extension config data lives
   in `home/shell/pi/extensions/` as plain nix attrsets (`zentui.nix`,
