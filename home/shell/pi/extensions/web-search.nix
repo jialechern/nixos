@@ -2,7 +2,7 @@
 #
 # 部署: pi.nix 的 home.file.".pi/agent/web-search.json" 用 builtins.toJSON 转成只读软链;
 #   改配置请改这里后 rebuild。
-# 包来源: extension-groups.nix 的 init 组里的 npm:pi-web-access (按项目装配, 不进全局)。
+# 包来源: pi.nix 的 piGroups.init 里的 npm:pi-web-access (由 pi-init 按项目装配, 不进全局)。
 # 凭据: tavilyApiKey / firecrawlApiKey 写成 $VAR, 请求时从环境变量解析; 变量由 pi.nix
 #   的包装脚本启动时从 sops 密钥文件读出并导出。
 { fakeIpRanges ? [ ] }:

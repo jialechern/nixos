@@ -13,6 +13,58 @@ let
   piConfigDir = "${config.home.homeDirectory}/.pi/agent";
 
   # ---------------------------------------------------------------------------
+  # 项目级插件组 (pi-init / pi-coding)
+  #
+  # 组定义只在这里维护; home/shell/pi/pi-exts-add.sh 是通用安装器, 不含组名/包名,
+  # 组内源由下面的 wrapper 传入。
+  # 这些包不进全局 settings.packages, 未装配它们的项目零启动成本:
+  #   pi-init    基础集合 (待办 / 子代理 / 网页访问)
+  #   pi-coding  编码集合 (LSP 诊断 / 简化), 与基础集合正交, 幂等叠加
+  # 装配写入当前项目的 .pi/settings.json; 卸载用 pi-clean。
+  # ---------------------------------------------------------------------------
+  piGroups = {
+    init = [
+      # 待办清单 (MIT, juicesharp): todo 工具 + /todos 命令 + 编辑器上方实时面板
+      "npm:@juicesharp/rpiv-todo"
+      # 子代理: 把任务委托给专注的子会话
+      "npm:pi-subagents"
+      # 网页访问: 搜索 / 抓取 / GitHub 克隆 / PDF / 视频理解
+      # 配置见同目录 web-search.nix (部署为 ~/.pi/agent/web-search.json)
+      "npm:pi-web-access"
+    ];
+    coding = [
+      # 实时代码反馈 (LSP 诊断 / linter / autofix)
+      "npm:pi-lens"
+      # 简单代码审查
+      "npm:pi-simplify"
+    ];
+  };
+
+  # 全局扩展包: settings.packages 引用它; pi-clean 的 wrapper 把它转成 --keep 参数,
+  # 避免 -g/-a 删掉 HM 声明的包 (删了下次 activation 也会加回来)。
+  globalPackages = [ "npm:pi-zentui" ];
+
+  # 两个插件管理脚本: 只作为实现, 不进 PATH (三个命令见 home.packages)。
+  # text 用 readFile 引入, writeShellApplication 在构建期跑 shellcheck, 并按需注入
+  # 运行时依赖 (jq / coreutils); 新增脚本文件需先 git add (flake 只包含 git 索引里的文件)。
+  piExtsAdd = pkgs.writeShellApplication {
+    name = "pi-exts-add";
+    runtimeInputs = with pkgs; [ jq ];
+    # jq 程序用单引号包裹, 其中的 $s 会触发 SC2016 (误报)
+    excludeShellChecks = [ "SC2016" ];
+    text = builtins.readFile ./pi/pi-exts-add.sh;
+  };
+
+  piExtsClean = pkgs.writeShellApplication {
+    name = "pi-exts-clean";
+    runtimeInputs = with pkgs; [
+      coreutils # realpath
+      jq
+    ];
+    text = builtins.readFile ./pi/pi-exts-clean.sh;
+  };
+
+  # ---------------------------------------------------------------------------
   # git push 红线: 只作用于 pi 进程树, 用户自己终端的 git 不受影响。
   # pi 包装脚本注入 GIT_CONFIG_{COUNT,KEY_0,VALUE_0}, 把 pi 环境内的 core.hooksPath
   # 指向下面这份 store hooks, 于是 pi 内任何 git 命令 (bash 工具 / 子代理 / 扩展子进程)
@@ -331,16 +383,17 @@ in
       extensions = [ "-builtin:llama.cpp" ];
 
       # --- 全局扩展包 (settings.packages) ---
-      # 与项目级 extension-groups.json 的分工: 这里声明的包对所有项目生效、每次启动都加载;
-      # 只有部分项目要的能力 (rpiv-todo / pi-subagents / pi-web-access / pi-lens /
-      # pi-simplify) 仍走 /exts 按项目装配。
+      # 与项目级 pi-init / pi-coding 的分工: 这里声明的包对所有项目生效、每次启动都加载;
+      # 只有部分项目要的能力 (piGroups 里的包) 仍走 pi-init / pi-coding 按项目装配。
+      #
+      # 列表来自 let 块的 globalPackages (pi-clean 的 --keep 见该处注释)。
       #
       # pi-zentui (终端 TUI 皮肤): 编辑器 / 用户消息样式 / Working 行 / Starship 风格页脚
       # 等组件各自独立开关, 交互配置命令 /zentui。上游节奏快且有 pi 版本矩阵 CI, 故不锁
       # 版本: 启动时经 npmCommand 的镜像源安装/复用 ~/.pi/agent/npm, `pi update --extensions`
-      # 可升级; 要钉就写 "npm:pi-zentui@<版本>", 代价是升级需改这里后 rebuild。
+      # 可升级; 要钉就改 globalPackages 里的值 (唯一列表), 代价是升级需改该列表后 rebuild。
       # 配置本体见 ./pi/extensions/zentui.nix (部署为 ~/.pi/agent/zentui.json)。
-      packages = [ "npm:pi-zentui" ];
+      packages = globalPackages;
 
       # --- 默认工具集 ---
       # builtin:codemode 注册的 codemode 工具默认 inactive, 这里显式打开试水 (MCP 服务器以
@@ -354,7 +407,7 @@ in
       defaultTools = [ "+codemode" ];
 
       # --- npm 镜像 ---
-      # pi 查找/安装 npm 扩展 (含 /exts 经 pi install 装到项目的扩展) 时使用; 写进配置就
+      # pi 查找/安装 npm 扩展 (含 pi-init / pi-coding 装到项目的扩展) 时使用; 写进配置就
       # 不依赖 ~/.npmrc。地址来自 modules/proxy.nix 的 machine.proxy.npmRegistry (经 osConfig),
       # 换镜像只改那一处。
       npmCommand = [
@@ -372,7 +425,7 @@ in
   };
 
   # ---------------------------------------------------------------------------
-  # home.file: 各扩展配置与扩展脚本
+  # home.file: 扩展配置
   # 凡用 builtins.toJSON 生成的 json 都是声明式只读 (指向 store 的软链), 在 pi 内改不会
   # 落盘; 数据源在 ./pi/extensions/*.nix, 改配置请改数据文件后 rebuild。
   # 例外: ~/.pi/agent/settings.json 由 HM 按 mutableSettings 合并成可写文件 (见上文)。
@@ -406,25 +459,34 @@ in
     # 备选 (若宁要可写面板): 改用 home.activation + cp -n 只播种初值, 代价是 nix 与磁盘
     # 状态开始漂移; 届时把本项从 home.file 移走即可。
     ".pi/agent/zentui.json".text = builtins.toJSON (import ./pi/extensions/zentui.nix);
-
-    # 用户级扩展 extensions-manager.ts: 注册 /exts, 在会话内装配/卸载/清点
-    # extension-groups.json 里定义的插件组 (组定义与用法见该数据文件头注释)。
-    # 只读软链即可: pi 经 jiti 直接运行 TS 源码, 无需编译 (docs/extensions.md)。
-    ".pi/agent/extensions/extensions-manager.ts".source = ./pi/extensions-manager.ts;
-
-    # 插件组定义 (数据在 ./pi/extensions/extension-groups.nix; 本处只部署, 只读)
-    ".pi/agent/extension-groups.json".text = builtins.toJSON (
-      import ./pi/extensions/extension-groups.nix
-    );
   };
+
+  # ---------------------------------------------------------------------------
+  # 插件管理命令: 两个脚本 + 三个 wrapper
+  #
+  # 脚本只作为实现 (不进 PATH):
+  #   pi-exts-add.sh    pi-init / pi-coding 共用; 组内源由 wrapper 作为参数传入
+  #   pi-exts-clean.sh  pi-clean 使用; globalPackages 由 wrapper 转成 --keep 传入
+  # 语义见两个脚本头部注释; 全局写入依赖上面的 mutableSettings = true。
+  # ---------------------------------------------------------------------------
+  home.packages = [
+    (pkgs.writeShellScriptBin "pi-init" ''
+      exec ${piExtsAdd}/bin/pi-exts-add ${pkgs.lib.escapeShellArgs piGroups.init} "$@"
+    '')
+    (pkgs.writeShellScriptBin "pi-coding" ''
+      exec ${piExtsAdd}/bin/pi-exts-add ${pkgs.lib.escapeShellArgs piGroups.coding} "$@"
+    '')
+    (pkgs.writeShellScriptBin "pi-clean" ''
+      exec ${piExtsClean}/bin/pi-exts-clean ${pkgs.lib.concatMapStringsSep " " (
+        p: "--keep ${pkgs.lib.escapeShellArg p}"
+      ) globalPackages} "$@"
+    '')
+  ];
 
   # ---------------------------------------------------------------------------
   # shell 别名
   # ---------------------------------------------------------------------------
   home.shellAliases = {
     ag = "pi";
-    # 原 pi-init / pi-memory / pi-coding / pi-clean 别名已由 /exts 取代 (会话内装配后
-    # 自动 reload); 不做 `pi -p "/exts … -y"` 薄别名 —— print 模式下扩展加载失败时,
-    # 该串会被当成普通 prompt 发给模型。
   };
 }
