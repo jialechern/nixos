@@ -22,6 +22,7 @@
     brightnessctl # 亮度控制
     overskride # 蓝牙管理
     loupe # 图片查看器
+    gnome-calendar # 时钟右键打开的日历 (事件存 EDS)
     libnotify # 通知库
     # Firefox 由 home/desktop/firefox.nix 安装和管理
     seahorse # 图形化 keyring 管理工具

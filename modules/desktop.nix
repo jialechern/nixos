@@ -37,6 +37,16 @@
   security.pam.services.greetd.enableGnomeKeyring = true;
   security.pam.services.login.enableGnomeKeyring = true;
 
+  # --- 日历后端 ---
+  # GNOME Calendar 只是前端，事件存在 Evolution Data Server (EDS) 里。
+  # niri 不是 GNOME 会话，必须显式开启：模块会把 EDS 放进系统 profile，
+  # EDS 的 D-Bus 服务（Calendar8 / Sources5）与 systemd user 单元
+  # （evolution-calendar-factory / source-registry）才会被注册。
+  # 不开时 Calendar 看不到日历源，也无法新建事件。
+  # dconf 见 modules/software_and_tool.nix，keyring 见上方。
+  # 不启用 programs.evolution（整套邮件客户端）与 gnome-online-accounts（在线日历）。
+  services.gnome.evolution-data-server.enable = true;
+
   # --- 屏幕共享与文件选择 ---
   # 后端与接口路由交给 nixpkgs 的 programs.niri (生成 /etc/xdg/xdg-desktop-portal/
   # niri-portals.conf: gnome+gtk 后端, Secret 交 gnome-keyring);

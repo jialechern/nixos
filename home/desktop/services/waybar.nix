@@ -1,8 +1,6 @@
 { osConfig, pkgs, ... }:
 
 let
-  term-run = "kitty -e";
-
   # 录屏指示器: 轮询 niri 26.04 的 cast IPC (`niri msg --json casts`).
   # --check 只判断是否有 cast, 供 Waybar 的 exec-if 决定是否显示模块;
   # 正常模式输出 Waybar custom module 的 JSON (text/tooltip/class).
@@ -36,7 +34,6 @@ in
 {
   home.packages = with pkgs; [
     cava # 音频组件依赖项
-    calcurse # 时钟右键打开的终端日历
   ];
 
   programs.waybar = {
@@ -194,7 +191,7 @@ in
           # 点击切换为完整日期 + 时间格式
           "format-alt" = " {:%Y-%m-%d  %H:%M:%S}";
           "tooltip-format" = "<big>{:%Y年%B}</big>\n<tt><small>{calendar}</small></tt>";
-          "on-click-right" = "${term-run} calcurse";
+          "on-click-right" = "gnome-calendar";
           "on-click-middle" = "notify-send -t 5000 '当前时间' \"$(date '+%Y-%m-%d %H:%M:%S')\"";
         };
 

@@ -21,6 +21,7 @@
     ./desktop/services/wl-clip-persist.nix
     ./desktop/services/mako.nix
     ./desktop/services/polkit-agent.nix
+    ./desktop/services/evolution-alarm-notify.nix
     ./desktop/services/waybar.nix
     ./desktop/services/swayidle.nix
     ./desktop/services/wlsunset.nix
