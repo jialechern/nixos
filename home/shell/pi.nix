@@ -7,20 +7,15 @@
 }:
 
 let
-  # ---------------------------------------------------------------------------
-  # pi 配置根目录: 上游默认即 ~/.pi/agent; 显式写出, 免得上游改默认时本配置跟着漂移
-  # ---------------------------------------------------------------------------
+  # pi 配置根目录: 上游默认即 ~/.pi/agent, 显式写出以免上游改默认时本配置跟着漂移
   piConfigDir = "${config.home.homeDirectory}/.pi/agent";
 
   # ---------------------------------------------------------------------------
   # 项目级插件组 (pi-init / pi-coding)
   #
-  # 组定义只在这里维护; home/shell/pi/pi-exts-add.sh 是通用安装器, 不含组名/包名,
-  # 组内源由下面的 wrapper 传入。
-  # 这些包不进全局 settings.packages, 未装配它们的项目零启动成本:
-  #   pi-init    基础集合 (待办 / 子代理 / 网页访问)
-  #   pi-coding  编码集合 (LSP 诊断 / 简化), 与基础集合正交, 幂等叠加
-  # 装配写入当前项目的 .pi/settings.json; 卸载用 pi-clean。
+  # 组定义只在此维护: ./pi/pi-exts-add.sh 是通用安装器 (不含组名/包名, 幂等; 组内源由
+  # 下面的 wrapper 传入)。这些包不进全局 settings.packages, 未装配它们的项目零启动成本;
+  # 装配写入当前项目的 .pi/settings.json, 卸载用 pi-clean。
   # ---------------------------------------------------------------------------
   piGroups = {
     init = [
@@ -45,8 +40,8 @@ let
   globalPackages = [ "npm:pi-zentui" ];
 
   # 两个插件管理脚本: 只作为实现, 不进 PATH (三个命令见 home.packages)。
-  # text 用 readFile 引入, writeShellApplication 在构建期跑 shellcheck, 并按需注入
-  # 运行时依赖 (jq / coreutils); 新增脚本文件需先 git add (flake 只包含 git 索引里的文件)。
+  # writeShellApplication 在构建期跑 shellcheck 并注入 runtimeInputs; 新增脚本文件需先
+  # git add (flake 只包含 git 索引里的文件)。
   piExtsAdd = pkgs.writeShellApplication {
     name = "pi-exts-add";
     runtimeInputs = with pkgs; [ jq ];
@@ -65,16 +60,15 @@ let
   };
 
   # ---------------------------------------------------------------------------
-  # git push 红线: 只作用于 pi 进程树, 用户自己终端的 git 不受影响。
-  # pi 包装脚本注入 GIT_CONFIG_{COUNT,KEY_0,VALUE_0}, 把 pi 环境内的 core.hooksPath
-  # 指向下面这份 store hooks, 于是 pi 内任何 git 命令 (bash 工具 / 子代理 / 扩展子进程)
-  # 都经此处的 pre-push 检查。
+  # git push 红线: 包装脚本用 GIT_CONFIG_* 把 pi 进程树的 core.hooksPath 指到这份 hooks,
+  # 于是 pi 内派生的任何 git 命令 (bash 工具 / 子代理 / 扩展) 都经此处的 pre-push 检查;
+  # 用户自己终端的 git 不受影响。
   #   * pre-push: 直接 exit 1, 拦截 pi 会话内的 git push
   #   * 其余 hook: 软链到转发脚本, 仍执行仓库自身生效的 hook —— GIT_CONFIG_* 是命令行级
   #     配置, 会盖掉仓库的 core.hooksPath (husky 等), 不转发则 pi 内的 git commit 会
   #     静默跳过仓库 hook
-  # 覆盖不到的绕过面 (只靠 AGENTS.md 红线约束): --no-verify、显式 -c core.hooksPath=…、
-  # 清空 GIT_CONFIG_*、send-pack 等不经 push 路径的推送、非 git 工具直连远端。
+  # 覆盖不到 (只靠 AGENTS.md 红线约束): --no-verify、显式 -c core.hooksPath=…、清空
+  # GIT_CONFIG_*、send-pack 等不经 push 路径的推送、非 git 工具直连远端。
   # ---------------------------------------------------------------------------
   piGitHookChain = pkgs.writeShellScript "pi-git-hook-chain" ''
     # 转发到仓库自身生效的 hook: 先看仓库/全局配置里的 core.hooksPath, 没有则用 $GIT_DIR/hooks
@@ -138,7 +132,6 @@ let
 in
 {
   programs.pi-coding-agent = {
-    # 必须启用才会安装软件包并生成配置
     enable = true;
 
     # 包来源是 flake.nix 的 pi input (上游 flake), 不是 nixpkgs; pname = "pi"、bin/pi 与
@@ -149,22 +142,19 @@ in
     #
     # 包装注入四样东西:
     #   (1) sops 密钥进 pi 进程环境: 直接读密钥文件 (0400/0600), 不再落明文 env 文件;
-    #   (2) GIT_CONFIG_* 把 pi 环境的 core.hooksPath 指向 git push 拦截 hooks (见 let 块),
-    #       只约束 pi 进程树;
-    #   (3) PI_CLIPBOARD_OSC52=1: 复制时除写本地剪贴板外再用 OSC 52 发给终端 (pi 1.2.0
-    #       起的环境变量)。pi 只在识别出远程会话时才自带该行为; 本机 tmux 已开
-    #       allow-passthrough (home/shell/tmux.nix), 显式打开后 tmux 里的 pi 复制才能到
-    #       kitty 的剪贴板。代价是复制文本多经一层终端转发, 纯本地用不到可删这一行;
-    #   (4) PI_CODEMODE_MAX_WORKERS=4: codemode worker 池并发上限 (pi 1.4.0 起, 默认 2;
-    #       见 docs/environment-variables.md 与 docs/codemode.md 的 Limits)。本机全局开
-    #       codemode 且装了进程内子代理 (npm:pi-subagents), 默认 2 个 worker 会排队; 每个
-    #       worker 的脚本 VM 上限 256MB, 取 4 最坏多占约 512MB。用不到就删掉回默认。
+    #   (2) GIT_CONFIG_*: 把 pi 进程树的 core.hooksPath 指向拦截 hooks (机制见 let 块);
+    #   (3) PI_CLIPBOARD_OSC52=1: 复制时除写本地剪贴板, 再用 OSC 52 发给终端 (1.2.0 起的
+    #       环境变量)。pi 只在识别出远程会话时自带该行为; 本机 tmux 开了 allow-passthrough
+    #       (home/shell/tmux.nix), 显式打开后 tmux 里的复制才能到 kitty 剪贴板。代价是
+    #       复制文本多经一层终端转发, 纯本地用不到可删;
+    #   (4) PI_CODEMODE_MAX_WORKERS=4: worker 池并发上限 (1.4.0 起, 默认 2; 见
+    #       docs/codemode.md 的 Limits)。本机全局开 codemode 且装了进程内子代理, 默认 2 会
+    #       排队; 每个 worker 的脚本 VM 上限 256MB, 取 4 最坏多占约 512MB。用不到可删。
     #
     # sops.nix 是 pathExists 可选开关, 缺席时 config.sops 整棵选项树不存在, 所以密钥注入
-    # 必须在求值期用 `config ? sops` 分支 (与 home.nix 的开关同构); 否则按 README 的无代理
-    # 首装流程移走 sops.nix 后, 这里会抛 "attribute 'sops' missing", 连带整个 HM 配置失败。
-    # 没有 sops 时包装照做 (hooks 不依赖 sops), 只是拿不到这几个 key (扩展按缺 key 降级),
-    # 运行期的缺失守卫 (下方 load_secret) 仍然生效。
+    # 必须在求值期分支 (`config ? sops`); 否则按 README 的无代理首装流程移走 sops.nix 后,
+    # 这里会抛 "attribute 'sops' missing", 连带整个 HM 配置失败。没有 sops 时包装照做
+    # (hooks 不依赖它), 只是拿不到这几个 key (扩展按缺 key 降级)。
     #
     # 有意取舍: 密钥会随 pi 进程进入它派生的所有子进程环境 (包括 bash 工具), 因为联网
     # 搜索/文档查询/GitHub 能力都从进程环境里读 key; 要收紧可改成只给需要的扩展传 env。
@@ -198,9 +188,8 @@ in
         '';
       };
 
-    # 扩展包的运行时依赖: npm / bun 供 `pi install npm:...` 装扩展用; gh 供 pi-web-access
-    # 的 GitHub 能力 (PR/Issue 富字段、私有库、大仓库 API 路径) —— gh 不读 .netrc,
-    # 认证靠 sops 注入 pi 进程的 GH_TOKEN。
+    # 扩展包的运行时依赖: npm / bun 供 `pi install npm:...` 装扩展; gh 供 pi-web-access 的
+    # GitHub 能力 (私有库、大仓库 API 路径) —— gh 不读 .netrc, 认证靠 sops 注入的 GH_TOKEN。
     extraPackages = [
       pkgs.nodejs
       pkgs.bun
@@ -213,21 +202,19 @@ in
     # -------------------------------------------------------------------------
     # pi 快捷键 (keybindings.json)
     #
-    # 原则: 只写"pi 默认没给, 或默认键要让给别人"的项, 其余吃默认值。一个键要按得动
-    # 必须穿过四层: niri(Super+*) → kitty → pi 动作层 → 扩展。kitty 的默认 map
-    # (home/desktop/kitty.nix) 占掉 ctrl+shift+* (ctrl+shift+\ 除外) 与
-    # alt+f/h/j/k/l/n/p/r/w/x/1-9, alt+s 又是它的 chord 前缀, 所以下面只选两层都空闲的键。
-    # 插件自己的键不在这里: rpiv-todo 的 collapseKey、web-search.json 的 shortcuts。
+    # 原则: 只写"pi 默认没给, 或默认键要让给别人"的项, 其余吃默认值。按键要穿过四层:
+    # niri(Super+*) → kitty → pi 动作层 → 扩展。kitty 的默认 map (home/desktop/kitty.nix)
+    # 占掉 ctrl+shift+* (ctrl+shift+\ 除外) 与 alt+f/h/j/k/l/n/p/r/w/x/1-9, alt+s 是它的
+    # chord 前缀, 所以下面只选两层都空闲的键 (插件自己的键在 home.file 的 rpiv-todo /
+    # web-search 配置里)。
     # -------------------------------------------------------------------------
     keybindings = {
-      # 配置 schema 引用 (说明见下方 settings 的同名项)
       "$schema" = "https://pi.dev/schemas/keybindings.schema.json";
 
       # --- 列表导航 (vim 风格) ---
       # 默认只有 ↑↓; 加上 ctrl+p / ctrl+n 后所有选择列表统一为 vim 键位。代价: 这两个键
-      # 本是 app.model.cycleForward / app.session.toggleNamedFilter 的默认值, 故下面一并
-      # 改到 ctrl+\ 与 ctrl+,; /resume 里那两个 app.session.* 动作匹配优先于 tui.select.*,
-      # 也必须一起让位。
+      # 本是 app.model.cycleForward / app.session.toggleNamedFilter 的默认值, 故一并改到
+      # ctrl+\ 与 ctrl+, (见下面两节)。
       "tui.select.up" = [
         "up"
         "ctrl+p"
@@ -238,8 +225,8 @@ in
       ];
 
       # --- 会话选择器 (/resume) 专用键 ---
-      # 默认 ctrl+p (切换路径显示) / ctrl+n (仅命名会话过滤), 与上面的列表导航撞键且
-      # 匹配优先级更高; 改到 ctrl+. / ctrl+, (pi 与 kitty 两层都空闲)
+      # 这两个 app.session.* 动作匹配优先于 tui.select.*, 必须一起让位: 改到 ctrl+. /
+      # ctrl+, (pi 与 kitty 两层都空闲)
       "app.session.togglePath" = "ctrl+."; # 切换路径显示
       "app.session.toggleNamedFilter" = "ctrl+,"; # 仅显示命名会话
 
@@ -267,12 +254,11 @@ in
     # 自定义模型 (models.json)
     # providers 留空: 内置目录已覆盖当前所用模型 (deepseek-flash 的 contextWindow /
     # maxTokens / 思考档位 / cost 都在内置条目里, 认证由 /login deepseek 写 auth.json)。
-    # 只有 pi.dev 远程目录尚未收录新模型时, 才在这里加 provider 条目 (baseUrl / api /
-    # models[...]); 字段级参考 https://pi.dev/docs/latest/models-configuration。
-    # 内置 provider 只写 baseUrl 即可整体走代理 (模型列表与认证不变), 比 settings.httpProxy 更细。
+    # 只有 pi.dev 远程目录尚未收录新模型时才加 provider 条目 (baseUrl / api / models[...]),
+    # 字段参考 https://pi.dev/docs/latest/models-configuration。内置 provider 只写 baseUrl
+    # 即可整体走代理 (模型列表与认证不变), 比 settings.httpProxy 更细。
     # -------------------------------------------------------------------------
     models = {
-      # 配置 schema 引用 (说明见下方 settings 的同名项)
       "$schema" = "https://pi.dev/schemas/models.schema.json";
 
       providers = { };
@@ -386,8 +372,6 @@ in
       # 与项目级 pi-init / pi-coding 的分工: 这里声明的包对所有项目生效、每次启动都加载;
       # 只有部分项目要的能力 (piGroups 里的包) 仍走 pi-init / pi-coding 按项目装配。
       #
-      # 列表来自 let 块的 globalPackages (pi-clean 的 --keep 见该处注释)。
-      #
       # pi-zentui (终端 TUI 皮肤): 编辑器 / 用户消息样式 / Working 行 / Starship 风格页脚
       # 等组件各自独立开关, 交互配置命令 /zentui。上游节奏快且有 pi 版本矩阵 CI, 故不锁
       # 版本: 启动时经 npmCommand 的镜像源安装/复用 ~/.pi/agent/npm, `pi update --extensions`
@@ -401,8 +385,8 @@ in
       # 而非替换。
       # 代价: 每次请求的稳定前缀约 +500 token (1.1.0 实测 499; 缓存命中后可忽略);
       # 收益: 脚本内并行调工具、先把大输出过滤再回传, 接 MCP 后其工具不占声明位。
-      # 并发: 一个 pi 进程内所有会话共享 worker 池 (默认 2), 满员时脚本按到达顺序排队,
-      # 最多等 60s 或等到脚本自己的 timeout_ms; 本机已用 PI_CODEMODE_MAX_WORKERS=4 放宽。
+      # 并发: 进程内所有会话共享 worker 池 (上限见上面的 PI_CODEMODE_MAX_WORKERS), 满员时
+      # 按到达顺序排队, 最多等 60s 或到脚本自己的 timeout_ms。
       # 参考 docs/codemode.md; 不满意就删掉本项 (或写 [ "-codemode" ]) 后 rebuild。
       defaultTools = [ "+codemode" ];
 
@@ -449,24 +433,21 @@ in
     };
 
     # pi-zentui 配置 (包在 settings.packages 里, 数据在 ./pi/extensions/zentui.nix)。
-    # ⚠ 部署为**只读**软链, 而 zentui 把配置文件当状态: /zentui 面板的每次改动都会原子
-    # 重写该文件 (先 realpath 解析软链), 所以在软链上保存会失败 —— 面板仍可打开/预览/试切,
-    # 只是不落盘、不崩 (官方: "Saves fail without changing active settings"),
-    # "Migrate component selections" 同理, 每次试写会在转录里打两行 EROFS 错误。
-    # 改配置 = 改 ./pi/extensions/zentui.nix → rebuild。
-    # 想临时试新值: rm ~/.pi/agent/zentui.json (删掉软链), zentui 会自己在原路径建可写
-    # 文件; 试好后把内容搬回 ./pi/extensions/zentui.nix 再 rebuild。
-    # 备选 (若宁要可写面板): 改用 home.activation + cp -n 只播种初值, 代价是 nix 与磁盘
-    # 状态开始漂移; 届时把本项从 home.file 移走即可。
+    # ⚠ 部署为**只读**软链, 而 zentui 把该文件当状态: /zentui 每次改动都会原子重写它
+    # (先 realpath 解析软链), 所以保存会失败 —— 面板仍可预览/试切, 只是不落盘、不崩
+    # (官方: "Saves fail without changing active settings", 每次试写会在转录打两行 EROFS;
+    # "Migrate component selections" 同理)。
+    # 改配置 = 改 ./pi/extensions/zentui.nix → rebuild。想临时试新值: rm 掉该软链, zentui 会
+    # 在原路径建可写文件, 试好后把内容搬回数据文件再 rebuild。
+    # 备选 (宁要可写面板): home.activation + cp -n 只播种初值, 代价是 nix 与磁盘状态漂移。
     ".pi/agent/zentui.json".text = builtins.toJSON (import ./pi/extensions/zentui.nix);
   };
 
   # ---------------------------------------------------------------------------
-  # 插件管理命令: 两个脚本 + 三个 wrapper
+  # 插件管理命令: 两个脚本 (只作为实现, 不进 PATH) + 三个 wrapper
   #
-  # 脚本只作为实现 (不进 PATH):
-  #   pi-exts-add.sh    pi-init / pi-coding 共用; 组内源由 wrapper 作为参数传入
-  #   pi-exts-clean.sh  pi-clean 使用; globalPackages 由 wrapper 转成 --keep 传入
+  #   pi-exts-add.sh    pi-init / pi-coding 共用
+  #   pi-exts-clean.sh  pi-clean 使用 (globalPackages 转成 --keep 传入)
   # 语义见两个脚本头部注释; 全局写入依赖上面的 mutableSettings = true。
   # ---------------------------------------------------------------------------
   home.packages = [
@@ -482,11 +463,4 @@ in
       ) globalPackages} "$@"
     '')
   ];
-
-  # ---------------------------------------------------------------------------
-  # shell 别名
-  # ---------------------------------------------------------------------------
-  home.shellAliases = {
-    ag = "pi";
-  };
 }
