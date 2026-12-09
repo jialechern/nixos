@@ -39,6 +39,9 @@
   # --- --- --- 引入配置 --- --- ---
   imports = [
 
+    # 语言 (图形会话的中文界面)
+    ./home/locale.nix
+
     # 基本的 Shell 配置
     ./home/shell.nix
 

@@ -1,9 +1,4 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ ... }:
 
 {
   # 设置您的时区
@@ -26,6 +21,8 @@
     LC_PAPER = "zh_CN.UTF-8";
     LC_TELEPHONE = "zh_CN.UTF-8";
     LC_TIME = "zh_CN.UTF-8";
+    # TTY/SSH 的消息保持英文; 图形会话的中文界面由 home/locale.nix 的
+    # systemd.user.sessionVariables.LANGUAGE 提供, 不要在这里改成 zh_CN。
     LC_MESSAGES = "en_US.UTF-8";
   };
 
