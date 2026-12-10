@@ -390,6 +390,17 @@ in
       # 参考 docs/codemode.md; 不满意就删掉本项 (或写 [ "-codemode" ]) 后 rebuild。
       defaultTools = [ "+codemode" ];
 
+      # --- codemode 内联预算 (1.9.0 起取值即官方默认, 见 docs/settings.md 的 Tools 表) ---
+      # 估算 token 数, 决定工具声明能在提示里内联多少, 是上面"稳定前缀"的主导项。
+      # 1.8.0 默认 3000, 1.9.0 降到 0: 声明不再内联, 只点名工具与命名空间, 模型用 api()
+      # 现查签名。上游已改过一次该默认值, 所以显式写出而非省略; 若升级后发现脚本频繁猜错
+      # 工具或签名, 改回 3000 即旧行为。
+      # mode 用默认 "on": 声明工具仍照常声明给模型; "only" 会把它们藏起来全走脚本, 属行为级
+      # 试验, 不跟版本升级一起改。
+      codemode = {
+        inlineBudget = 0;
+      };
+
       # --- npm 镜像 ---
       # pi 查找/安装 npm 扩展 (含 pi-init / pi-coding 装到项目的扩展) 时使用; 写进配置就
       # 不依赖 ~/.npmrc。地址来自 modules/proxy.nix 的 machine.proxy.npmRegistry (经 osConfig),
