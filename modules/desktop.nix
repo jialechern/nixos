@@ -43,7 +43,7 @@
   # EDS 的 D-Bus 服务（Calendar8 / Sources5）与 systemd user 单元
   # （evolution-calendar-factory / source-registry）才会被注册。
   # 不开时 Calendar 看不到日历源，也无法新建事件。
-  # dconf 见 modules/software_and_tool.nix，keyring 见上方。
+  # dconf 由 programs.niri 开启 (wayland-session.nix 的 mkDefault)；keyring 见上方。
   # 不启用 programs.evolution（整套邮件客户端）与 gnome-online-accounts（在线日历）。
   services.gnome.evolution-data-server.enable = true;
 

@@ -1,11 +1,13 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ pkgs, ... }:
 
 {
+  # --- --- --- 系统基线 (不依赖 Home Manager) --- --- ---
+  # 抽走 Home Manager 后仍可用: 没有图形会话也要有编辑器 (neovim)、
+  # git/curl/wget/rsync、诊断与调试工具、三个登录 shell 等。其中一部分包故意
+  # 与 HM (home/) 重复, 不要按"重复安装"清理。
+  # 判定: 无图形会话仍有用 → 系统层; 独立 GUI 程序/托盘小程序 → HM。
+  # 例外: NixOS 模块要求系统层的 GUI 组件 (steam、clash-verge TUN、fcitx5 会话集成)。
+
   # 允许非自由的软件源
   nixpkgs.config.allowUnfree = true;
 
@@ -29,24 +31,21 @@
     nvme-cli
     pciutils
     lm_sensors
-    bridge-utils
     libva-utils
     iw
-    # 虚拟机
-    qemu # QEMU 本体
-    dnsmasq # 默认虚拟网络需要
-    virtiofsd # 共享文件夹支持
+    # 虚拟机: qemu/dnsmasq/bridge-utils 由 virtualisation.libvirtd 提供 (qemu 进
+    # systemPackages, dnsmasq/bridge-utils 进 libvirtd wrapper PATH); virtiofsd 由
+    # modules/service.nix 的 vhostUserPackages 按绝对路径注册, 均不必重复声明
     # 备用代理内核（日常由 Clash Verge 提供）
     sing-box
     # 文件系统工具
     btrfs-progs
     exfat
     ntfs3g
-    # 全局的文本编辑器
+    # 故意与 HM 的 programs.neovim 重复: 抽走 HM 后仍可用
     neovim
     # XWayland 依赖
     xwayland-satellite
-    xhost
     # 全局依赖
     libsecret
 
@@ -58,12 +57,12 @@
     bpftrace
     flamegraph
     valgrind
-    kdePackages.kcachegrind
 
     # debugging: gdb 只在用户侧装 (home/dev.nix), 避免同名二进制互相遮蔽;
     # 需要以 root 调试时用 `nix shell nixpkgs#gdb` 即可
     rr
-    nixseparatedebuginfod2
+    # debuginfo 服务端见 modules/service.nix
+    # (模块直接引用二进制, 不必进 systemPackages)
 
     # process / system inspection
     sysstat
@@ -73,10 +72,9 @@
     lsof
   ];
 
-  # 很多 GTK 程序(包括 Niri 里的部分组件)依赖它存储设置
-  programs.dconf.enable = true;
-  # 如果在 Waybar 里看到网络图标
-  programs.nm-applet.enable = true;
+  # dconf 由 programs.niri 的 wayland-session 默认开启 (很多 GTK 程序依赖它),
+  # 无需在此声明。网络 UI 用 waybar 的 network 模块, 不开 programs.nm-applet;
+  # 其右键调用的 nm-connection-editor 来自 networkmanagerapplet, 已由 HM 提供。
   # Shell
   programs.fish.enable = true;
   programs.zsh.enable = true;

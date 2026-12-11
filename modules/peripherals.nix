@@ -58,7 +58,8 @@
   environment.systemPackages = [ pkgs.pipewire.jack ];
 
   hardware.bluetooth.enable = true;
-  services.blueman.enable = true;
+  # 蓝牙 UI 用 HM 的 overskride (home/desktop/applications.nix); services.blueman
+  # 会把 GUI 管理器装进系统 profile 并注册 user units, 不符合"系统层不放 GUI"
 
   # 启用声音支持
   # services.pulseaudio.enable = true;

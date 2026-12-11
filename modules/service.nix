@@ -28,6 +28,15 @@
 
   # 代理后端见 modules/proxy-backend.nix
 
+  # --- 诊断 ---
+  # 系统活动历史: 开服务后 sa1/sa2 才会周期写 /var/log/sa, sar 才能读历史;
+  # sar/iostat/pidstat 的 CLI 仍由 modules/software_and_tool.nix 提供。
+  services.sysstat.enable = true;
+
+  # debuginfo 服务端: 模块直接引用二进制并设置 DEBUGINFOD_URLS, 无需装进
+  # systemPackages (见 modules/software_and_tool.nix 的调试段)。
+  services.nixseparatedebuginfod2.enable = true;
+
   # --- 虚拟机 ---
   # 启用 libvirt 服务
   virtualisation.libvirtd.enable = true;

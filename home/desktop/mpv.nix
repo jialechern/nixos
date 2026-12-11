@@ -1,11 +1,7 @@
 { config, pkgs, ... }:
 
 {
-  # --- --- --- 依赖程序 --- --- ---
-  home.packages = with pkgs; [
-    source-han-sans # 思源黑体
-    source-han-serif # 思源宋体
-  ];
+  # 思源黑体/宋体由系统 fonts.packages 提供 (modules/input-method_and_font.nix)
 
   # --- --- --- mpv 配置 --- --- ---
   programs.mpv = {

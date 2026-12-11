@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 {
   home.packages = with pkgs; [
@@ -21,6 +21,11 @@
     # --- 桌面工具 ---
     brightnessctl # 亮度控制
     overskride # 蓝牙管理
+    # 网络连接编辑器: waybar 的 network 右键与 niri 绑定调用。该包同时提供
+    # nm-connection-editor 与 nm-applet; 系统层不再开 programs.nm-applet。
+    networkmanagerapplet
+    # Xwayland 访问控制 (podman GUI / sudo 图形程序临时放行), 仅图形会话需要
+    xhost
     loupe # 图片查看器
     gnome-calendar # 时钟右键打开的日历 (事件存 EDS)
     libnotify # 通知库

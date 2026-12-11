@@ -31,10 +31,10 @@
     ];
   };
 
-  # 游戏工具
+  # 游戏工具 (GE-Proton 由上面的 extraCompatPackages 声明式提供; protonup-ng 下载的
+  # 副本会与声明式版本在 Steam 里各出现一份, 故不安装)
   environment.systemPackages = with pkgs; [
     mangohud
-    protonup-ng
   ];
 
   # gamemode: 可选的性能守护进程 (游戏经 libgamemode 请求 CPU/GPU 性能档),
