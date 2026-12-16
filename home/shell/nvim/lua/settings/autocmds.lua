@@ -24,11 +24,11 @@ vim.api.nvim_create_autocmd({ 'FocusGained', 'TermClose', 'TermLeave' }, {
     end,
 })
 
--- 高亮复制结果(0.12 只需 vim.hl)
-vim.api.nvim_create_autocmd('TextYankPost', {
+-- 高亮复制/粘贴结果(0.13 起用 vim.hl.hl_op; 默认参数与旧 on_yank 一致)
+vim.api.nvim_create_autocmd({ 'TextYankPost', 'TextPutPost' }, {
     group = augroup('highlight_yank'),
     callback = function()
-        vim.hl.on_yank()
+        vim.hl.hl_op()
     end,
 })
 
@@ -79,7 +79,7 @@ vim.api.nvim_create_autocmd('FileType', {
         map(keys.close, function()
             vim.cmd('close')
             pcall(vim.api.nvim_buf_delete, event.buf, { force = true })
-        end, { buffer = event.buf })
+        end, { buf = event.buf })
     end,
 })
 

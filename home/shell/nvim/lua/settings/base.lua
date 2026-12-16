@@ -8,8 +8,8 @@ vim.opt.fileencodings = { 'ucs-bom', 'utf-8', 'gbk', 'gb2312', 'ucs-2le', 'latin
 -- 修复代码文件换行符/特殊字符乱码
 vim.opt.fileformats = { 'unix', 'dos', 'mac' }
 
--- 禁用默认的启动界面
-vim.opt.shortmess:append('I')
+-- I: 禁用默认的启动界面; u: 静默 undo/redo 消息
+vim.opt.shortmess:append('Iu')
 
 -- (这里原本写 `filetype plugin indent on`; Neovim 默认已启用 filetype 检测与 ftplugin/indent,
 --  实测 -u NORC 打开 .rs/.py 时 ftplugin 与 indent 脚本都已加载, 故删除)
@@ -62,8 +62,9 @@ vim.opt.smartcase = true -- 如果搜索包含大写字母，则不忽略大小�
 -- 跳转行为: 追加 stack, 不改默认的 clean(跳转时清理同文件旧位置的标记)
 vim.opt.jumpoptions:append('stack')
 
--- 光标上下保留 10 行滚动边距
-vim.opt.scrolloff = 10
+-- 打字机模式: 光标始终保持窗口垂直居中(文件开头除外); scrolloffpad 让文件末尾也能保持居中
+vim.opt.scrolloff = 999
+vim.opt.scrolloffpad = 1
 
 -- 视图只保存折叠: cursor/curdir 交给其它机制(见 autocmds.lua 的 last_loc)
 vim.opt.viewoptions = 'folds'

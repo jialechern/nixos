@@ -37,8 +37,9 @@ let
 
   # nvim-treesitter 的全部 parser 二进制(配置实际只用其中一部分, 见下面的列表)
   # 想缩小闭包就换成只列用到的那几个:
-  #   bash c cpp css go html java javascript json lua markdown markdown_inline nix python
+  #   bash c cpp css diff go html java javascript json lua markdown markdown_inline nix python
   #   rust toml typescript vim vimdoc yaml zsh typst latex haskell scheme
+  # 注意: 0.13 起 :helptags 依赖 vimdoc parser, 裁剪列表时不要去掉 vimdoc
   # (新增语言时两边都要加: 这里 + home/shell/nvim/lua/settings/treesitter.lua 的 filetypes)
   treesitterParsers = pkgs.lib.filter pkgs.lib.isDerivation (
     pkgs.lib.attrValues pkgs.vimPlugins.nvim-treesitter.parsers

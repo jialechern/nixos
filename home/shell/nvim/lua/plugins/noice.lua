@@ -62,7 +62,7 @@ require('noice').setup({
         popup = {
             size = { width = '50%', height = 'auto' },
         },
-        -- LSP hover / signature 浮窗边框: 与 0.12 的 winborder = 'rounded' 保持一致
+        -- LSP hover / signature 浮窗边框: 与 base.lua 的 winborder = 'rounded' 保持一致
         -- (上游 hover 视图默认 border.style = 'none')
         hover = {
             border = { style = 'rounded' },

@@ -35,7 +35,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
         ---@type vim.lsp.Client?
         local client = vim.lsp.get_client_by_id(event.data.client_id)
         ---@type MapOpts
-        local opts = { buffer = bufnr }
+        local opts = { buf = bufnr }
 
         -- --- --- --- LSP 核心功能 --- --- ---
         -- (<C-\>f 格式化已改由 plugins/conform.lua 全局注册, 不再依赖 LSP attach)
@@ -55,7 +55,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
             vim.diagnostic.jump({ count = -1 })
         end, opts)
 
-        -- 打开诊断浮窗: 0.12 里浮窗会显示更完整的诊断相关信息
+        -- 打开诊断浮窗: 显示更完整的诊断相关信息
         map(keys.doc_in_new_window, function()
             vim.diagnostic.open_float({
                 source = true, -- 显示来源
@@ -69,7 +69,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
         -- --- --- --- 原生补全(兜底) --- --- ---
         -- 补全插件接管时(当前是 plugins/blink-cmp.lua, 它 setup 成功后设置
         -- vim.g.completion_plugin_active)整段跳过, 开/关键由插件自己的 keymap 处理
-        -- (同一套 keys.lsp 条目)。本段是 Neovim 0.12 内置补全: LSP 提供候选, <C-y> 确认, <C-e> 取消菜单;
+        -- (同一套 keys.lsp 条目)。本段是 Neovim 内置补全: LSP 提供候选, <C-y> 确认, <C-e> 取消菜单;
         -- 接受候选时会自动展开片段(LSP snippet 语法)并应用 text edits(例如补 import)
         if
             not vim.g.completion_plugin_active
@@ -98,13 +98,13 @@ vim.api.nvim_create_autocmd('LspAttach', {
             end
 
             vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })
-            map(keys.open_hint, vim.lsp.completion.get, { buffer = bufnr, modes = 'i' })
+            map(keys.open_hint, vim.lsp.completion.get, { buf = bufnr, modes = 'i' })
             -- 只把 <C-e> 送出去关菜单; 菜单没开时不动作
             -- (否则会落到内置 i_CTRL-E '插入下方字符', 与 desc "关闭补全菜单" 不符)
             ---@return string
             map(keys.close_hint, function()
                 return vim.fn.pumvisible() ~= 0 and '<C-e>' or ''
-            end, { buffer = bufnr, modes = 'i', expr = true })
+            end, { buf = bufnr, modes = 'i', expr = true })
         end
 
         -- --- --- --- 诊断开关 --- --- ---
@@ -133,31 +133,30 @@ vim.api.nvim_create_autocmd('LspAttach', {
         end
 
         -- --- --- --- 文档高亮 --- --- ---
-        -- 0.12 的 LspAttach 很适合做这种 buffer-local 行为
         if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_documentHighlight) then
             local highlight_group = vim.api.nvim_create_augroup('lsp-highlight-' .. bufnr, { clear = true })
 
             vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
-                buffer = bufnr,
+                buf = bufnr,
                 group = highlight_group,
                 callback = vim.lsp.buf.document_highlight,
             })
 
             vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI' }, {
-                buffer = bufnr,
+                buf = bufnr,
                 group = highlight_group,
                 callback = vim.lsp.buf.clear_references,
             })
 
             vim.api.nvim_create_autocmd('LspDetach', {
-                buffer = bufnr,
+                buf = bufnr,
                 group = highlight_group,
                 ---@param ev vim.api.keyset.create_autocmd.callback_args
                 callback = function(ev)
                     vim.lsp.buf.clear_references()
                     vim.api.nvim_clear_autocmds({
                         group = highlight_group,
-                        buffer = ev.buf,
+                        buf = ev.buf,
                     })
                 end,
             })

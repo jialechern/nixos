@@ -1,5 +1,5 @@
 --- treesitter.lua
---- Neovim 0.12 原生 treesitter: 高亮 + 折叠(缺 folds.scm 的语言自动退化为不折叠), 缩进仍走 $VIMRUNTIME/indent。
+--- Neovim 原生 treesitter: 高亮 + 折叠(缺 folds.scm 的语言自动退化为不折叠), 缩进仍走 $VIMRUNTIME/indent。
 --- parser/queries 全由 nix 包提供(pack/hm/start/nvim-treesitter-{grammars,queries}), 与插件无关(--noplugin 下也生效)。
 
 -- .tex 的文件类型叫 tex, 而 parser/queries 叫 latex
@@ -11,6 +11,7 @@ local filetypes = {
     'c',
     'cpp',
     'css',
+    'diff',
     'go',
     'html',
     'java',

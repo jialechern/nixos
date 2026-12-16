@@ -3,7 +3,7 @@
 --- 用法: map(spec, rhs[, opts]) — rhs 为 string 或返回 string 的 expr 函数; opts 透传 vim.keymap.set(MapOpts)。
 ---@class MapOpts : vim.keymap.set.Opts
 ---@field modes? string|string[]  -- 生效模式, 覆盖 KeySpec.modes
----@field buffer? integer         -- 0 表示当前 buffer, 显式声明以便运行时类型库缺失时也能检查
+---@field buf? integer            -- 0 表示当前 buffer, 显式声明以便运行时类型库缺失时也能检查
 
 --- 映射注册器(模块表): 注册入口与启动自检
 ---@class Map
@@ -46,7 +46,7 @@ local function map(spec, rhs, opts)
 
     local info = debug.getinfo(2, 'Sl')
     local source = string.format('%s:%d', info and info.short_src or '?', info and info.currentline or 0)
-    local scope = opts.buffer and ('buffer ' .. tostring(opts.buffer)) or '全局'
+    local scope = opts.buf and ('buffer ' .. tostring(opts.buf)) or '全局'
 
     -- registry 键用 Neovim 自己的归一化(replace_termcodes + keytrans, 不自研规则):
     -- `<C-A-Up>` 与 `<M-C-Up>` 归并到 `<M-C-Up>`, `<C-m>` 与 `<CR>` 同字节也归并到 `<CR>`。

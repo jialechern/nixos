@@ -22,6 +22,9 @@ require('keymaps.tabs')
 -- quickfix 相关快捷键
 require('keymaps.quickfix')
 
+-- 多光标相关快捷键
+require('keymaps.multicursor')
+
 -- 自检: 键位在同一作用域内重复注册会被报告出来 (描述缺失会在注册时直接报错)
 ---@type string[]
 local problems = require('utils.map').check()
