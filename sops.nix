@@ -41,6 +41,15 @@
         sopsFile = ./secrets/ai_api_keys/mcp_api_keys.yaml;
       };
 
+      # claude-code / codex 的 API Key, 由各自配置在运行时读取 (密钥不落 Nix store)
+      "claude_code_normal" = {
+        sopsFile = ./secrets/ai_api_keys/deepseek_api_keys.yaml;
+      };
+
+      "codex_normal" = {
+        sopsFile = ./secrets/ai_api_keys/deepseek_api_keys.yaml;
+      };
+
       # GitHub 只读令牌, 用于拉取私有仓库
       "github_pull_only_token" = {
         sopsFile = ./secrets/git_tokens/github.yaml;
