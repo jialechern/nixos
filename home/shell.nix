@@ -35,10 +35,6 @@
 
     # DeepSeek Harness Web UI + 常驻 systemd user unit (包来自 nixpkgs)
     ./shell/deepseek-harness.nix
-
-    # Claude Code / Codex (密钥由 sops 运行时读取, 见 sops.nix)
-    ./shell/claude-code.nix
-    ./shell/codex.nix
   ]
   ++ (builtins.filter builtins.pathExists [
     # neovim 配置 (pathExists 只看 git 已索引的文件: 新增后必须先 git add)
