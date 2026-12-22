@@ -343,6 +343,9 @@ in
       # 内容收缩时清掉残行 (默认 false), 只影响观感。
       terminal.clearOnShrink = true;
 
+      # 在链接文本后打印目标 URL (1.11.0 起, 默认 false; 终端可点击链接时也显示)
+      markdown.showLinkUrls = true;
+
       # --- 自动压缩 (取值即官方默认, 见 docs/settings.md 的 Compaction 表) ---
       compaction = {
         enabled = true;
