@@ -168,10 +168,14 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   `modules/system-dependencies-require-proxy.nix`,
   `home/desktop/applications-require-proxy.nix`, `home/shell/nvim.nix`, in
   `home.nix`: `sops.nix`, `home/desktop.nix`. Move a file away to disable it;
-  restore to re-enable. Only `sops.nix` additionally needs its input and
-  comments handled in `flake.nix` (see README). A git flake only copies
-  files indexed by git, so a newly added switch file must be `git add`-ed first —
-  otherwise the switch silently stays false, and `warn-dirty = false` in
+  restore to re-enable. The sops-nix flake input also needs edits in `flake.nix`
+  (see README): `modules/sops.nix` (NixOS system layer) is imported
+  unconditionally and guarded internally (`inputs ? sops-nix` /
+  `options ? sops`), so it intentionally bypasses the `pathExists` convention;
+  commenting the flake input (plus moving HM `sops.nix` away as usual) disables
+  both layers. A git flake only copies files indexed by git, so a newly added
+  switch file must be `git add`-ed first — otherwise the switch silently stays
+  false, and `warn-dirty = false` in
   `modules/nix-config.nix` suppresses the only warning you would get. The same
   filter means the built tree is the worktree **restricted to git-indexed
   files**: untracked files are invisible, while staged *and* unstaged edits to
@@ -180,15 +184,29 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   a contract comparison.
 - **sops-nix**: secrets are age-encrypted files under `secrets/` (routing rules
   in `.sops.yaml`); the decryption key must exist at
-  `~/.config/sops/age/keys.txt` when the configuration is **activated** — HM's
-  activation script (which runs inside `nixos-rebuild switch`) is what decrypts,
-  so a plain `nix build` does not need the key. Edit secrets with
-  `sops secrets/<dir>/<file>.yaml`. Encrypted files are committed; never add
-  plaintext secrets.
+  `~/.config/sops/age/keys.txt` when the configuration is **activated** — both
+  HM and the NixOS system activation decrypt, so a plain `nix build` does not
+  need the key (though `sops.validateSopsFiles` hashes encrypted files at eval
+  time, so a new secret file must exist and be `git add`-ed first). Two layers
+  use it: HM (`sops.nix`, optionally removed via `pathExists`, e.g. SSH/API
+  keys) and the NixOS system layer (`modules/sops.nix`, which derives
+  `sops.age.keyFile` from the NixOS user's home; root reads it at activation,
+  so both hosts need that file and a missing key fails activation).
+  `modules/proxy-backend.nix` owns
+  `secrets/proxy/mihomo.yaml` (`subscription_url_{mojie,ssrcloud,kuromis}`,
+  `api_secret`, `mihomo_lan_auth`), rendered via
+  `sops.templates."mihomo.yaml"` to `/run/secrets/rendered/mihomo.yaml` (root
+  0400). The `/nix/store` template only holds double-quoted
+  `<SOPS:…:PLACEHOLDER>` markers; substitution is raw text, so values must not
+  contain `"`, `\` or newlines: `subscription_url_*` start with `https://`, and
+  `api_secret` plus the password part of `mihomo_lan_auth`
+  (`username:hex-password`) should be hex only (`openssl rand -hex 16`). Edit
+  secrets with `sops secrets/<dir>/<file>.yaml`; commit encrypted files, never
+  add plaintext secrets.
 - **Proxy dependence**: the HTTP proxy is declared once in `modules/proxy.nix`
-  (`machine.proxy.{enable,clientHost,httpPort,noProxy,lanListen,fakeIpRanges}`
-  plus the derived
-  read-only `httpUrl` / `noProxyString` / `env`). Consumers reference those and
+  (`machine.proxy.{enable,clientHost,httpPort,controllerPort,noProxy,lanListen,fakeIpRanges}`
+  plus the derived read-only `httpUrl` / `controllerAddress` / `controllerUrl` /
+  `noProxyString` / `env`). Consumers reference those and
   never hardcode `127.0.0.1:7897`: `modules/nix-config.nix` (nix-daemon env),
   `modules/steam.nix` (`pkgs.steam.override { extraEnv = config.machine.proxy.env; }`),
   `modules/network.nix` (firewall, gated by `enable && lanListen`),
@@ -203,19 +221,43 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   `npmRegistry` (`.npmrc` `registry=` and pi's `npmCommand`), all via `osConfig`;
   cargo/npm mirrors are config files rather than env vars, so they cannot be
   pushed through `toolchainEnv`. The backend is installed by
-  `modules/proxy-backend.nix` (`programs.clash-verge`), separate from the
-  contract, so switching backends does not touch `machine.proxy`.
-  `machine.proxy.enable` only controls env; it does not stop Clash Verge or
-  disable TUN. TUN needs `serviceMode`/`tunMode` plus the GUI toggle; `tunMode`
-  relaxes `checkReversePath` to `loose`. TUN fake-IP ranges flow from
-  `machine.proxy.fakeIpRanges` into pi's `ssrf.allowRanges`; keep them in sync
-  with the GUI. `web-search.nix` stays backend-agnostic.
-  `grep -rn 7897 --include='*.nix'` must only hit
-  `modules/proxy.nix`; the port itself still has to match Clash Verge's GUI Mixed
-  Port, so changing it means changing it in both places. Some packages (and sops)
-  only build via the proxy; if a build fails on network fetch and it is down,
-  temporarily remove the `*-require-proxy` files or `sops.nix` rather than editing
-  proxy config.
+  `modules/proxy-backend.nix` (`services.mihomo` + `pkgs.metacubexd` panel +
+  `sops.templates."mihomo.yaml"`), separate from the contract, so switching
+  backends does not touch `machine.proxy`. Its config is a Nix attrset rendered
+  to `/run/secrets/rendered/mihomo.yaml` and loaded via systemd `LoadCredential`;
+  `tunMode = true` grants `CAP_NET_ADMIN` (+ polkit rule for systemd-resolved)
+  and `tun.enable` turns TUN on (no GUI toggle or root daemon).
+  `mixed-port`/`external-controller` use
+  `machine.proxy.httpPort`/`controllerAddress`; the panel is
+  `machine.proxy.controllerUrl` + `/ui/`. With `lanListen = true`, LAN clients
+  must authenticate with `mihomo_lan_auth` (`username:password`), while loopback
+  (`127.0.0.0/8`, `::1/128`) skips auth via `skip-auth-prefixes`; the firewall
+  only opens `httpPort` when `enable && lanListen`, but authenticated LAN clients
+  can still reach private/loopback addresses via DIRECT rules, so share only on
+  trusted LANs. `machine.proxy.enable` only controls env; it does not stop
+  mihomo or disable TUN. Fake-IP uses mihomo-native values
+  (`dns.fake-ip-range = 198.18.0.1/16`, the IPv4 default;
+  `fake-ip-range6 = fdfe:dcba:9876::1/64`, the docs example because empty means
+  no AAAA); `machine.proxy.fakeIpRanges` declares canonical CIDRs
+  (`198.18.0.0/16`, `fdfe:dcba:9876::/64`) for pi's `ssrf.allowRanges` so
+  downstream adapts to mihomo; `web-search.nix` stays backend-agnostic. Geo data
+  auto-updates from the jsDelivr `@release` mirror; `system.checks` validates the
+  placeholder-substituted config template with `mihomo -t` (GeoIP/GeoSite rules
+  are stripped for the offline sandbox).
+  `grep -rn 7897 --include='*.nix'` and `grep -rn 9090 --include='*.nix'` must
+  only hit `modules/proxy.nix` (the backend reads `cfg.httpPort` /
+  `cfg.controllerAddress`). Subscriptions are pulled by mihomo via
+  `proxy-providers` (`mojie`, `ssrcloud`, `kuromis`; files
+  `./proxy-providers/<name>.yaml` under `/var/lib/private/mihomo`, interval
+  86400; `exclude-filter` drops info pseudo-nodes and
+  `override.additional-prefix` prefixes node names with `[<name>] ` to avoid
+  collisions). Providers only supply nodes — subscription `proxy-groups`/`rules`
+  are NOT imported; the backend declares its own groups (auto/airport/region use
+  `use`/`filter`; main/final are select) and rules. If sops-nix is fully
+  disabled (no-proxy first install), eval still works and no backend is declared.
+  Some packages (and sops) only build via the proxy; if a build fails on network
+  fetch and the proxy is down, temporarily remove `*-require-proxy` files or
+  disable sops-nix completely rather than editing proxy config.
 - **Build-time network fetches only see the daemon's environment.** Nix injects
   impure env vars into the sandbox from the process that performs the build, and
   only those a derivation whitelists via `impureEnvVars` (nixpkgs' go module FOD

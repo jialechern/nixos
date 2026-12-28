@@ -50,7 +50,7 @@ in
           "${proxy.noProxyString},.aixuexi.com,.xiaogj.com";
         # 旧配置使用 HTTP 代理覆盖 HTTPS；这里端口一致，保留原偏好。
         "network.proxy.share_proxy_settings" = true;
-        # 明确关闭 DoH/TRR，继续使用系统 DNS，避免绕过 Clash/TUN 的 DNS 策略。
+        # 明确关闭 DoH/TRR，继续使用系统 DNS，避免绕过 mihomo/TUN 的 DNS 策略。
         "network.trr.mode" = 5;
 
         # --- 新标签页 / 下载 / 书签 ---

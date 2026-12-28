@@ -45,7 +45,7 @@
     22 # SSH (openssh 也会自动放, 这里显式声明维护意图)
   ]
   ++ lib.optional (config.machine.proxy.enable && config.machine.proxy.lanListen) (
-    # 局域网设备经由此机代理上网 (需在当前代理后端的 GUI 里开启 Allow LAN);
+    # 局域网设备经由此机代理上网 (后端 allow-lan 跟随 machine.proxy.lanListen);
     # 端口号定义在 modules/proxy.nix, 不要写死
     config.machine.proxy.httpPort
   );

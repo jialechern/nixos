@@ -6,7 +6,7 @@
   # git/curl/wget/rsync、诊断与调试工具、三个登录 shell 等。其中一部分包故意
   # 与 HM (home/) 重复, 不要按"重复安装"清理。
   # 判定: 无图形会话仍有用 → 系统层; 独立 GUI 程序/托盘小程序 → HM。
-  # 例外: NixOS 模块要求系统层的 GUI 组件 (steam、clash-verge TUN、fcitx5 会话集成)。
+  # 例外: NixOS 模块要求系统层的组件/服务 (steam、mihomo TUN、fcitx5 会话集成)。
 
   # 允许非自由的软件源
   nixpkgs.config.allowUnfree = true;
@@ -36,7 +36,7 @@
     # 虚拟机: qemu/dnsmasq/bridge-utils 由 virtualisation.libvirtd 提供 (qemu 进
     # systemPackages, dnsmasq/bridge-utils 进 libvirtd wrapper PATH); virtiofsd 由
     # modules/service.nix 的 vhostUserPackages 按绝对路径注册, 均不必重复声明
-    # 备用代理内核（日常由 Clash Verge 提供）
+    # 备用代理内核（日常由 mihomo 服务提供）
     sing-box
     # 文件系统工具
     btrfs-progs

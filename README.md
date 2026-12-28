@@ -161,6 +161,7 @@
         
         { ... }
         ```
+        - 注意：mihomo 后端同样依赖 sops，但系统层 `modules/sops.nix` 用 `inputs ? sops-nix` / `options ? sops` 守卫，不需要按上面移走；按上面方式移走 HM `sops.nix` 并注释 sops-nix input 时 eval 仍通过，但不会声明代理后端（无 mihomo 服务）。要真正启用代理，需在可联网时恢复 sops（或临时用 `http_proxy` 本地构建），恢复后按第 7 步写入 secret 并重建。
         - 构建期需要联网的固定输出派生(FOD, 如 `*-go-modules`)只有**经 nix-daemon** 构建时才拿得到 `modules/nix-config.nix` 注入的代理与 `GOPROXY`: nix 的 `store = auto`(默认)在 `/nix/var/nix` 对当前用户可写时会选本地 store, 因此 root 直接跑 `sudo nixos-rebuild switch` 并不经过 daemon, 这些环境变量对它完全无效. 症状是 go 直连 `proxy.golang.org` 之类的境外站点超时(日志里既看不到本机代理参与, 也看不到镜像地址). 解决办法是重建时带上 `--option store daemon`(由 `nixos-rebuild` 透传给 `nix build`), 让 root 也走 daemon:
         ```zsh,bash
         sudo nixos-rebuild switch --flake <flake.nix-path>#<host-name> --option store daemon
@@ -172,7 +173,11 @@
 
 5. 重启 `reboot`
 6. 再次构建前, 如果希望使用存放在配置仓库里的私密数据, 可以将对应的加密密钥存放在 `~/.config/sops/age/keys.txt`. 该私钥由 `age-keygen` 生成(流程见 `.sops.yaml` 顶部注释), 应当**离线备份** —— 仓库里只有公钥, 它一旦丢失, `secrets/` 里的密文就无法恢复; 轮换密钥 = `age-keygen -o new.key` → 把新公钥写进 `.sops.yaml` → `sops updatekeys secrets/**`
-7. 重启并登录桌面后 Clash Verge 会自启。首次打开时导入 AnyTLS 订阅，确认 Mixed Port 与 `machine.proxy.httpPort` 一致（默认 7897），按需开启 System Proxy；透明代理只需在 GUI 开启 TUN。随后把刚刚移出的需要透明代理才可以构建的 nix 配置文件重新放回原本的位置, 并使用 `sudo nixos-rebuild switch --flake <flake.nix-path>#<host-name> --option store daemon` 再次构建
+7. 若本次安装移出了 `*-require-proxy.nix` / HM `sops.nix`，或注释了 `pi` 相关配置 / sops-nix input，先恢复它们，并确认 `secrets/proxy/mihomo.yaml` 已 `git add`；两机都需有 `~/.config/sops/age/keys.txt`（系统层 activation 由 root 读取，缺失会 fail-closed 使 mihomo 无法启动）。用 `sops secrets/proxy/mihomo.yaml` 写入三条 `subscription_url_<机场>`（`https://` 开头，无空白/引号/换行）、`api_secret`（仅十六进制，用 `openssl rand -hex 16` 生成）与 `mihomo_lan_auth`（`用户名:十六进制密码`，密码用 `openssl rand -hex 16` 生成），再执行 `sudo nixos-rebuild switch --flake <flake.nix-path>#<host-name> --option store daemon`。
+    - `mihomo.service` 是开机自启的 systemd 系统服务（不依赖登录）；用 `sudo ls -l /run/secrets/rendered/mihomo.yaml` 确认已渲染（root 0400），并确认 `systemctl is-active mihomo`、`ss -ltnp | grep -E ':(7897|9090)\b'`、`ip -br addr show mihomo`，以及 `resolvectl query example.com` 返回 `198.18.x.x` fake-IP。日志见 `journalctl -u mihomo`。
+    - 面板地址为 `machine.proxy.controllerUrl` + `/ui/`（默认 `http://127.0.0.1:9090/ui/`，输入 `api_secret`）；订阅由 mihomo 的 `proxy-providers` 拉取到 `/var/lib/private/mihomo/proxy-providers/<name>.yaml`（三个机场各一个 provider，机场订阅只提供节点，策略组/规则由 `modules/proxy-backend.nix` 声明）。
+    - 本机 `127.0.0.1:7897` 免认证；局域网客户端需配置代理 `http://<本机IP>:7897` 并填写 `mihomo_lan_auth` 的用户名/密码，未认证返回 407。`mixed-port` 取自 `machine.proxy.httpPort`（默认 7897），TUN 由 `tun.enable` 常开；geo 数据首次启动从 jsDelivr 镜像下载并每日自动更新。
+
 ### 安装交换空间(`Btrfs` 事后补救版)
 1. 挂载 `Btrfs` 顶层视图并创建用于交换分区的字卷
     ```zsh,bash

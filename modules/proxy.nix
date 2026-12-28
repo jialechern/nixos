@@ -7,6 +7,10 @@
 let
   cfg = config.machine.proxy;
 
+  # IPv6 地址需要方括号才能拼进 host:port / URL
+  hostPort = host: port:
+    if lib.hasInfix ":" host then "[${host}]:${toString port}" else "${host}:${toString port}";
+
   # 大小写两套都给: libcurl 只读小写, Chromium/CEF 与部分 Java/Go 生态读大写
   proxyEnv = {
     http_proxy = cfg.httpUrl;
@@ -32,7 +36,8 @@ in
       description = ''
         总开关: 关掉后 env 退化为空, 所有消费方 (steam、nix-daemon) 随之不再
         注入代理, 不必逐个注释。注意它不会停止 modules/proxy-backend.nix 里的
-        代理后端, 也不会关闭 TUN; 那只由后端/GUI 控制。
+        代理后端, 也不会关闭 TUN; 那只由后端自己的配置 (如 mihomo 的
+        tun.enable) 控制。
       '';
     };
 
@@ -49,8 +54,18 @@ in
       type = lib.types.port;
       default = 7897;
       description = ''
-        HTTP/Mixed 代理端口，默认 7897 与 Clash Verge 一致。必须与后端
-        实际监听端口一致；后端端口只能在 GUI 改，改这里后要同步 GUI。
+        HTTP/Mixed 代理端口，默认 7897。mihomo 的 mixed-port 直接引用本值；
+        换后端时需保证后端监听此端口。
+      '';
+    };
+
+    controllerPort = lib.mkOption {
+      type = lib.types.port;
+      default = 9090;
+      description = ''
+        代理后端的控制 API / Web 面板端口（mihomo 的 external-controller），
+        监听 clientHost（默认 127.0.0.1，仅回环；防火墙不放行本端口，
+        控制器另有 secret 保护）。
       '';
     };
 
@@ -68,7 +83,8 @@ in
       default = true;
       description = ''
         是否同时允许局域网设备经本机代理上网 (决定防火墙是否放行 httpPort)。
-        打开时还需在当前代理后端的 GUI 里开启 Allow LAN。
+        由后端的 allow-lan 引用本值；当前 mihomo 后端另用 authentication 要求
+        局域网客户端认证，本机回环免认证。
       '';
     };
 
@@ -76,8 +92,9 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ ];
       description = ''
-        当前后端在 TUN/fake-IP 模式下使用的合成地址段；未启用时为空。
-        由后端设置；消费者（如 pi 的 SSRF 防护）可据此精确豁免，不要写死具体网段。
+        当前后端在 TUN/fake-IP 模式下实际使用的合成网段（规范化的 CIDR，如
+        `198.18.0.0/16`）；未启用时为空。后端按自身配置/默认值声明，供下游
+        （如 pi 的 ssrf.allowRanges）适配；不要反过来用它约束后端的 fake-IP 配置。
       '';
     };
 
@@ -85,9 +102,25 @@ in
     httpUrl = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
-      default = "http://${cfg.clientHost}:${toString cfg.httpPort}";
+      default = "http://${hostPort cfg.clientHost cfg.httpPort}";
       defaultText = lib.literalExpression ''"http://''${clientHost}:''${httpPort}"'';
       description = "完整的代理 URL。";
+    };
+
+    controllerAddress = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = hostPort cfg.clientHost cfg.controllerPort;
+      defaultText = lib.literalExpression ''"''${clientHost}:''${controllerPort}"'';
+      description = "控制 API / Web 面板的 host:port 地址（IPv6 自动加方括号）。";
+    };
+
+    controllerUrl = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "http://${cfg.controllerAddress}";
+      defaultText = lib.literalExpression ''"http://''${controllerAddress}"'';
+      description = "控制 API / Web 面板的基地址；面板路径由后端决定（mihomo 为 /ui/）。";
     };
 
     noProxyString = lib.mkOption {

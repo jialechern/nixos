@@ -16,7 +16,9 @@
     ./modules/network.nix
     # 引入本机出网配置的单一事实源 (代理端口/地址/no_proxy 与镜像地址只在此定义)
     ./modules/proxy.nix
-    # 当前代理后端 (Clash Verge); 换后端只改这个文件, 不动 proxy.nix 的契约
+    # 系统层 sops-nix 基础设施 (NixOS 模块导入 + age 私钥路径; HM 层在根 sops.nix)
+    ./modules/sops.nix
+    # 当前代理后端 (mihomo 系统服务 + metacubexd 面板); 换后端只改这里, 不动 proxy.nix 契约
     ./modules/proxy-backend.nix
     # 引入基本外设配置
     ./modules/peripherals.nix
