@@ -235,6 +235,8 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   `tun.enable`; `services.mihomo.tunMode = true` always grants `CAP_NET_ADMIN`
   (+ polkit rule for systemd-resolved), so the Web UI can toggle TUN at runtime
   (reverts on restart). When disabled at boot, only `mixed-port` is exposed.
+  `stack = "mixed"` re-injects TCP to a local listener via the TUN interface,
+  so `mihomo` must be in `networking.firewall.trustedInterfaces`.
   `mixed-port`/`external-controller` use
   `machine.proxy.httpPort`/`controllerAddress`; the panel is
   `machine.proxy.controllerUrl` + `/ui/`. With `lanListen = true`, LAN clients

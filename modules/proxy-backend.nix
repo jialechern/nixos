@@ -124,8 +124,8 @@ in
 
         tun = {
           enable = cfg.tun.enable;
-          stack = "mixed";          # 如遇防火墙/内核栈问题可改 "system" 或 "gvisor"
-          device = "mihomo";        # 固定网卡名，方便排查 / 必要时 trustedInterfaces
+          stack = "mixed";          # TCP 走 system 栈、UDP 走 gVisor；TCP 回注依赖 trustedInterfaces
+          device = "mihomo";        # 固定网卡名，便于排查；须与下方 trustedInterfaces 一致
           auto-route = true;
           auto-detect-interface = true;
           dns-hijack = [ "any:53" "tcp://any:53" ];
@@ -216,6 +216,10 @@ in
         # 始终授予 TUN 能力，支持 Web UI 运行期开关；启动时是否启用由 `tun.enable` 控制
         tunMode = true;
       };
+
+      # mixed 栈的 TCP 经 TUN 回注到本机临时端口，默认被 NixOS 防火墙丢弃；
+      # 信任该本机 TUN 接口放行。
+      networking.firewall.trustedInterfaces = [ "mihomo" ];
 
       # 可选调优：mihomo 连接多，NixOS 默认 soft nofile 1024 偏低
       systemd.services.mihomo.serviceConfig.LimitNOFILE = 65535;
