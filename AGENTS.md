@@ -190,8 +190,13 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   time, so a new secret file must exist and be `git add`-ed first). Two layers
   use it: HM (`sops.nix`, optionally removed via `pathExists`, e.g. SSH/API
   keys) and the NixOS system layer (`modules/sops.nix`, which derives
-  `sops.age.keyFile` from the NixOS user's home; root reads it at activation,
-  so both hosts need that file and a missing key fails activation).
+  `sops.age.keyFile` from the user's home and sets
+  `sops.useSystemdActivation = true` because `/home` is a separate mount
+  unavailable to stage-1 initrd activation; `sops-install-secrets.service`
+  runs after `local-fs.target`, waits for the key mount via
+  `RequiresMountsFor`, and finishes before `sysinit.target`. Root reads the
+  key, so both hosts need it; a missing key fails the service and mihomo gets
+  no rendered config).
   `modules/proxy-backend.nix` owns
   `secrets/proxy/mihomo.yaml` (`subscription_url_{mojie,ssrcloud,kuromis}`,
   `api_secret`, `mihomo_lan_auth`), rendered via
