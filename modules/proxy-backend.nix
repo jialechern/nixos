@@ -213,7 +213,8 @@ in
         enable = true;
         configFile = config.sops.templates."mihomo.yaml".path;  # 字符串路径（/run/...），不进 store
         webui = pkgs.metacubexd;
-        tunMode = cfg.tun.enable;
+        # 始终授予 TUN 能力，支持 Web UI 运行期开关；启动时是否启用由 `tun.enable` 控制
+        tunMode = true;
       };
 
       # 可选调优：mihomo 连接多，NixOS 默认 soft nofile 1024 偏低

@@ -231,10 +231,10 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   `sops.templates."mihomo.yaml"`), separate from the contract, so switching
   backends does not touch `machine.proxy`. Its config is a Nix attrset rendered
   to `/run/secrets/rendered/mihomo.yaml` and loaded via systemd `LoadCredential`;
-  `machine.proxy.tun.enable` (default `false`) drives both `tun.enable` and
-  `services.mihomo.tunMode`: when enabled the service gets `CAP_NET_ADMIN`
-  (+ polkit rule for systemd-resolved) and creates the TUN device; when disabled
-  only `mixed-port` is exposed (no GUI toggle or root daemon).
+  `machine.proxy.tun.enable` (default `false`) controls the boot-time YAML
+  `tun.enable`; `services.mihomo.tunMode = true` always grants `CAP_NET_ADMIN`
+  (+ polkit rule for systemd-resolved), so the Web UI can toggle TUN at runtime
+  (reverts on restart). When disabled at boot, only `mixed-port` is exposed.
   `mixed-port`/`external-controller` use
   `machine.proxy.httpPort`/`controllerAddress`; the panel is
   `machine.proxy.controllerUrl` + `/ui/`. With `lanListen = true`, LAN clients
@@ -243,13 +243,14 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   only opens `httpPort` when `enable && lanListen`, but authenticated LAN clients
   can still reach private/loopback addresses via DIRECT rules, so share only on
   trusted LANs. `machine.proxy.enable` only controls env; it does not stop
-  mihomo or disable TUN (controlled by `machine.proxy.tun.enable`).
+  mihomo or TUN (see `machine.proxy.tun.enable`).
   Fake-IP uses mihomo-native values
   (`dns.fake-ip-range = 198.18.0.1/16`, the IPv4 default;
   `fake-ip-range6 = fdfe:dcba:9876::1/64`, the docs example because empty means
-  no AAAA); when TUN is enabled, `machine.proxy.fakeIpRanges` declares canonical
-  CIDRs (`198.18.0.0/16`, `fdfe:dcba:9876::/64`) for pi's `ssrf.allowRanges` so
-  downstream adapts to mihomo; `web-search.nix` stays backend-agnostic. Geo data
+  no AAAA); `machine.proxy.fakeIpRanges` declares canonical CIDRs
+  (`198.18.0.0/16`, `fdfe:dcba:9876::/64`) for pi's `ssrf.allowRanges` only when
+  `machine.proxy.tun.enable` is true; toggling TUN in the Web UI does not update
+  them until rebuild. `web-search.nix` stays backend-agnostic. Geo data
   auto-updates from the jsDelivr `@release` mirror; `system.checks` validates the
   placeholder-substituted config template with `mihomo -t` (GeoIP/GeoSite rules
   are stripped for the offline sandbox).

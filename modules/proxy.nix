@@ -91,9 +91,9 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        是否启用 TUN 模式（全局接管流量）。默认关闭，关闭时后端只监听
-        mixed-port，应用需显式使用代理；开启后由后端启用 TUN 并授予
-        CAP_NET_ADMIN 与相关 polkit 权限。
+        是否在启动时启用 TUN 模式（全局接管流量）。默认关闭，只监听
+        mixed-port，应用需显式使用代理；后端始终具备 CAP_NET_ADMIN 与
+        polkit 权限，可在 Web UI 运行期开启（重启后恢复本值）。
       '';
     };
 
@@ -102,8 +102,9 @@ in
       default = [ ];
       description = ''
         当前后端在 TUN/fake-IP 模式下实际使用的合成网段（规范化的 CIDR，如
-        `198.18.0.0/16`）；未启用时为空。后端按自身配置/默认值声明，供下游
-        （如 pi 的 ssrf.allowRanges）适配；不要反过来用它约束后端的 fake-IP 配置。
+        `198.18.0.0/16`）；仅在启动配置启用 TUN 时非空。后端按自身配置/默认值声明，
+        供下游（如 pi 的 ssrf.allowRanges）适配；不要用它反向约束后端的
+        fake-IP 配置。运行期 Web UI 开启 TUN 不会更新此值。
       '';
     };
 
