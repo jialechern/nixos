@@ -123,7 +123,7 @@ in
         };
 
         tun = {
-          enable = true;
+          enable = cfg.tun.enable;
           stack = "mixed";          # 如遇防火墙/内核栈问题可改 "system" 或 "gvisor"
           device = "mihomo";        # 固定网卡名，方便排查 / 必要时 trustedInterfaces
           auto-route = true;
@@ -189,9 +189,9 @@ in
       '';
     in
     {
-      # 声明给下游（pi 的 ssrf.allowRanges）的规范化 CIDR；只对外声明，
-      # 不反向约束上面的 mihomo 配置。
-      machine.proxy.fakeIpRanges = [
+      # 仅在 TUN 启用时声明给下游（pi 的 ssrf.allowRanges）的规范化 CIDR；
+      # 只对外声明，不反向约束上面的 mihomo 配置。
+      machine.proxy.fakeIpRanges = lib.optionals cfg.tun.enable [
         "198.18.0.0/16"
         "fdfe:dcba:9876::/64"
       ];
@@ -213,7 +213,7 @@ in
         enable = true;
         configFile = config.sops.templates."mihomo.yaml".path;  # 字符串路径（/run/...），不进 store
         webui = pkgs.metacubexd;
-        tunMode = true;
+        tunMode = cfg.tun.enable;
       };
 
       # 可选调优：mihomo 连接多，NixOS 默认 soft nofile 1024 偏低

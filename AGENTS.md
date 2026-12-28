@@ -210,9 +210,10 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   add plaintext secrets.
 - **Proxy dependence**: the HTTP proxy is declared once in `modules/proxy.nix`
   (`machine.proxy.{enable,clientHost,httpPort,controllerPort,noProxy,lanListen,fakeIpRanges}`
-  plus the derived read-only `httpUrl` / `controllerAddress` / `controllerUrl` /
-  `noProxyString` / `env`). Consumers reference those and
-  never hardcode `127.0.0.1:7897`: `modules/nix-config.nix` (nix-daemon env),
+  plus `machine.proxy.tun.enable` and the derived read-only `httpUrl` /
+  `controllerAddress` / `controllerUrl` / `noProxyString` / `env`). Consumers
+  reference those and never hardcode `127.0.0.1:7890`:
+  `modules/nix-config.nix` (nix-daemon env),
   `modules/steam.nix` (`pkgs.steam.override { extraEnv = config.machine.proxy.env; }`),
   `modules/network.nix` (firewall, gated by `enable && lanListen`),
   `home/shell/proxychains.nix` (via `osConfig`, which Home Manager injects into
@@ -230,8 +231,10 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   `sops.templates."mihomo.yaml"`), separate from the contract, so switching
   backends does not touch `machine.proxy`. Its config is a Nix attrset rendered
   to `/run/secrets/rendered/mihomo.yaml` and loaded via systemd `LoadCredential`;
-  `tunMode = true` grants `CAP_NET_ADMIN` (+ polkit rule for systemd-resolved)
-  and `tun.enable` turns TUN on (no GUI toggle or root daemon).
+  `machine.proxy.tun.enable` (default `false`) drives both `tun.enable` and
+  `services.mihomo.tunMode`: when enabled the service gets `CAP_NET_ADMIN`
+  (+ polkit rule for systemd-resolved) and creates the TUN device; when disabled
+  only `mixed-port` is exposed (no GUI toggle or root daemon).
   `mixed-port`/`external-controller` use
   `machine.proxy.httpPort`/`controllerAddress`; the panel is
   `machine.proxy.controllerUrl` + `/ui/`. With `lanListen = true`, LAN clients
@@ -240,16 +243,17 @@ single-sourced keymaps, treesitter, folding) live in `home/shell/nvim/AGENTS.md`
   only opens `httpPort` when `enable && lanListen`, but authenticated LAN clients
   can still reach private/loopback addresses via DIRECT rules, so share only on
   trusted LANs. `machine.proxy.enable` only controls env; it does not stop
-  mihomo or disable TUN. Fake-IP uses mihomo-native values
+  mihomo or disable TUN (controlled by `machine.proxy.tun.enable`).
+  Fake-IP uses mihomo-native values
   (`dns.fake-ip-range = 198.18.0.1/16`, the IPv4 default;
   `fake-ip-range6 = fdfe:dcba:9876::1/64`, the docs example because empty means
-  no AAAA); `machine.proxy.fakeIpRanges` declares canonical CIDRs
-  (`198.18.0.0/16`, `fdfe:dcba:9876::/64`) for pi's `ssrf.allowRanges` so
+  no AAAA); when TUN is enabled, `machine.proxy.fakeIpRanges` declares canonical
+  CIDRs (`198.18.0.0/16`, `fdfe:dcba:9876::/64`) for pi's `ssrf.allowRanges` so
   downstream adapts to mihomo; `web-search.nix` stays backend-agnostic. Geo data
   auto-updates from the jsDelivr `@release` mirror; `system.checks` validates the
   placeholder-substituted config template with `mihomo -t` (GeoIP/GeoSite rules
   are stripped for the offline sandbox).
-  `grep -rn 7897 --include='*.nix'` and `grep -rn 9090 --include='*.nix'` must
+  `grep -rnE '7890|9090' --include='*.nix'` must
   only hit `modules/proxy.nix` (the backend reads `cfg.httpPort` /
   `cfg.controllerAddress`). Subscriptions are pulled by mihomo via
   `proxy-providers` (`mojie`, `ssrcloud`, `kuromis`; files

@@ -36,8 +36,7 @@ in
       description = ''
         总开关: 关掉后 env 退化为空, 所有消费方 (steam、nix-daemon) 随之不再
         注入代理, 不必逐个注释。注意它不会停止 modules/proxy-backend.nix 里的
-        代理后端, 也不会关闭 TUN; 那只由后端自己的配置 (如 mihomo 的
-        tun.enable) 控制。
+        代理后端, 也不会关闭 TUN; TUN 只由 `machine.proxy.tun.enable` 控制。
       '';
     };
 
@@ -52,10 +51,10 @@ in
 
     httpPort = lib.mkOption {
       type = lib.types.port;
-      default = 7897;
+      default = 7890;
       description = ''
-        HTTP/Mixed 代理端口，默认 7897。mihomo 的 mixed-port 直接引用本值；
-        换后端时需保证后端监听此端口。
+        HTTP/Mixed 代理端口，默认 7890（mihomo 官方示例配置与社区惯例）。
+        mihomo 的 mixed-port 直接引用本值；换后端时需保证监听此端口。
       '';
     };
 
@@ -85,6 +84,16 @@ in
         是否同时允许局域网设备经本机代理上网 (决定防火墙是否放行 httpPort)。
         由后端的 allow-lan 引用本值；当前 mihomo 后端另用 authentication 要求
         局域网客户端认证，本机回环免认证。
+      '';
+    };
+
+    tun.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        是否启用 TUN 模式（全局接管流量）。默认关闭，关闭时后端只监听
+        mixed-port，应用需显式使用代理；开启后由后端启用 TUN 并授予
+        CAP_NET_ADMIN 与相关 polkit 权限。
       '';
     };
 

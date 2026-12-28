@@ -25,4 +25,4 @@
 ## 本机
 
 - 本机是 NixOS；临时工具用 `nix shell nixpkgs#<pkg>` 或 `nix run nixpkgs#<pkg>`。
-- 构建或联网失败先确认 mihomo 服务已启动并监听代理端口（`systemctl is-active mihomo`；`ss -ltnp | grep 7897`）。
+- 构建或联网失败先确认 mihomo 服务已启动并监听代理端口（`systemctl is-active mihomo`；`ss -ltnp | grep 7890`）。
