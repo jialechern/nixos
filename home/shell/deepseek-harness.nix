@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }:
 
@@ -21,8 +22,10 @@
 #   ~/.dsh/profiles/web/        web profile 的 cordis.patch.yml 与插件
 #   ~/.dsh/logs/                启动失败诊断报告
 let
-  # dsh 本体: home.packages 与 systemd 单元的 ExecStart 共用这一个绑定
-  dsh = pkgs.deepseek-harness;
+  # dsh 本体: home.packages 与 systemd 单元的 ExecStart 共用这一个绑定。
+  # 取自社区 flake (见 flake.nix 的 deepseek-harness 输入) 的官方 runtime;
+  # 不用 overlay 是因为本仓只有这里消费它。
+  dsh = inputs.deepseek-harness.packages.${pkgs.stdenv.hostPlatform.system}.dsh;
 
   # --- dsh-url: 取当前这一轮可用的 Web UI 地址 ---
   # dsh web 的 launch token 逐进程 randomBytes 生成, cookie 的签名密钥则落盘

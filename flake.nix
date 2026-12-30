@@ -39,6 +39,18 @@
       # 只在 x86_64-darwin 分支才会被用到, 本机 (x86_64-linux) 跟随无副作用
       inputs.nixpkgs-darwin-x64.follows = "nixpkgs";
     };
+
+    # DeepSeek Harness (dsh) 社区打包 flake (Moraxyc/deepseek-harness.nix)。
+    # 为什么不用 nixpkgs: 其 0.4.x 更新 PR (#607731) 长期卡在 review; 该 flake
+    # 每天自动跟上游 dsh-v* tag 并自带 Cachix 缓存 (见 modules/nix-config.nix)。
+    # 只取官方 runtime (home/shell/deepseek-harness.nix 引用 packages.<system>.dsh),
+    # 不碰其 opt-in 第三方 bundles; nixpkgs follows 本仓, 避免多下一份 nixpkgs。
+    # 升级: `nix flake update deepseek-harness`。退路: #607731 合并后改回
+    # pkgs.deepseek-harness, 并删掉本 input 与 nix-config.nix 里的缓存项。
+    deepseek-harness = {
+      url = "github:Moraxyc/deepseek-harness.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   # Outputs (输出): 定义系统配置

@@ -20,9 +20,15 @@
       substituters = [
         "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
         "https://mirrors.ustc.edu.cn/nix-channels/store"
+        # dsh 社区 flake 的二进制缓存 (见 flake.nix 的 deepseek-harness 输入)
+        "https://deepseek-harness-nix.cachix.org"
       ];
       # 可信的公钥: 只列额外项 —— cache.nixos.org 的公钥由 nixpkgs 默认提供
       # (此选项是合并语义, 重复列只会在最终配置里出现两遍)
+      trusted-public-keys = [
+        # dsh 社区 flake (Moraxyc/deepseek-harness.nix) 的 Cachix 公钥
+        "deepseek-harness-nix.cachix.org-1:5NrkwLN9veNMhiINtU5ZeV4isXFhFsOwn6Ms7J1M+TA="
+      ];
       # 允许使用 nix 的用户和组。root 由默认提供; @wheel 已覆盖本机唯一用户,
       # 再列 @nix-users 没有收益 (加入 trusted-users 等价于给 root 权限)
       trusted-users = [ "@wheel" ];
