@@ -41,13 +41,27 @@
     };
 
     # DeepSeek Harness (dsh) 社区打包 flake (Moraxyc/deepseek-harness.nix)。
-    # 为什么不用 nixpkgs: 其 0.4.x 更新 PR (#607731) 长期卡在 review; 该 flake
-    # 每天自动跟上游 dsh-v* tag 并自带 Cachix 缓存 (见 modules/nix-config.nix)。
+    # 为什么不用 nixpkgs: 其 0.4.x 更新 PR (nixpkgs#607731) 长期卡在 review;
+    # 上游 CI 每天自动跟上游 dsh-v* tag, 自带 Cachix 缓存 (见 modules/nix-config.nix;
+    # 因 nixpkgs follows 改变依赖闭包, 上游按其 flake.lock 自锁的 nixpkgs
+    # 构建, 当前 dsh 产物结构性未命中 narinfo 404, 且 nix 会向该第三方缓存
+    # 探测所有 store path 的 narinfo)。
     # 只取官方 runtime (home/shell/deepseek-harness.nix 引用 packages.<system>.dsh),
-    # 不碰其 opt-in 第三方 bundles; nixpkgs follows 本仓, 避免多下一份 nixpkgs。
-    # 升级: `nix flake update deepseek-harness`。退路: #607731 合并后改回
-    # pkgs.deepseek-harness, 并删掉本 input 与 nix-config.nix 里的缓存项
-    # (若届时 nixpkgs wrapper 仍不含 bwrap, 需补回 pkgs.bubblewrap)。
+    # 不碰其 opt-in 第三方 bundles; nixpkgs follows 本仓, 避免多下一份 nixpkgs;
+    # 另带入传递输入 hercules-ci/flake-parts 与 nix-systems/triplet (求值期会
+    # 执行其代码)。输入未 pin ref: `nix flake update deepseek-harness` 跟默认
+    # 分支, 升级需人工复核 (会带入上游代码与本地 patch 集: 至少
+    # validatedHomePatch 作用于 dsh 本体 pkgs/dsh/package.nix, bundle patch
+    # 本仓不消费)。
+    # 缓存的 URL/公钥 (modules/nix-config.nix、nixos-install.sh) 需与本 input
+    # 同步增删; key 是全局签名信任 (可签任意 store path, 不限于 dsh)。
+    # 退路: nixpkgs#607731 合并后改回 pkgs.deepseek-harness —— 同时改
+    # home/shell/deepseek-harness.nix 的 dsh 绑定、删本 input 与
+    # modules/nix-config.nix / nixos-install.sh 里的缓存项并重生成 lock;
+    # 当前 pin 的 nixpkgs 0.3.0-rc.4 wrapper 已注入 bubblewrap, 无需补回
+    # pkgs.bubblewrap (升级后仍需确认 wrapper 含 bwrap); 0.4.0-rc.2 已把
+    # ~/.dsh/storages/workspace.json 升为 v3, 降级回 0.3.0-rc.4 前须备份/
+    # 恢复 workspace.json 与 schedule.json, 否则旧版 version-mismatch 拒启动。
     deepseek-harness = {
       url = "github:Moraxyc/deepseek-harness.nix";
       inputs.nixpkgs.follows = "nixpkgs";
