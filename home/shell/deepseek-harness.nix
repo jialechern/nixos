@@ -18,9 +18,8 @@
 #
 # Web UI 地址每次启动时打印在 user journal 中 (token 逐进程生成, 重启即失效;
 # 已认证浏览器的 cookie 仍有效: 签名密钥落盘, 默认 30 天, host-only);
-# 取本次启动的带 token 地址 (只输出 URL; 必须先确认 unit active ——
-# 未运行时输出不可靠, 可能为空也可能返回上一次过期 token; 刚重启尚未
-# 播报时输出为空, 稍后重试):
+# 取本次启动的带 token 地址 (须先确认 unit active: 未运行时输出不可靠, 可能
+# 为空或返回上次过期 token; 刚重启未播报时为空, 稍后重试):
 #   unit=deepseek-harness.service
 #   systemctl --user is-active --quiet "$unit" && journalctl --user -u "$unit" \
 #     "_SYSTEMD_INVOCATION_ID=$(systemctl --user show -p InvocationID --value "$unit")" \
@@ -79,9 +78,8 @@ in
       Restart = "on-failure";
       RestartSec = 3;
 
-      # 0.4.0-rc.2 起 write/apply_patch 新建文本文件默认请求 0644 (受 umask 限制),
-      # 会覆盖此前 0600 的行为; 显式 0077 保持仅属主可读 (dsh 自身敏感文件本已
-      # 由 dsh 显式建 0600; profiles/ 目录权限仍为 755, 不由此项改变)。
+      # 0.4.0-rc.2 起 write/apply_patch 新建文件默认请求 0644 (受 umask 限制);
+      # 设 0077 保持此前仅属主可读 (0600); dsh 自身敏感文件仍为 0600。
       UMask = "0077";
     };
 
