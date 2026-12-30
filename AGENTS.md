@@ -28,7 +28,9 @@ import order and the order lands in the generated fstab (and the drv hash).
 - `nixpkgs` is pinned to the TUNA git mirror
   (`git+https://mirrors.tuna.tsinghua.edu.cn/git/nixpkgs.git?ref=nixos-unstable`)
   — do not "fix" this URL to GitHub; the lockfile matches it. Substituters
-  (TUNA, USTC, cache.nixos.org) are set in `modules/nix-config.nix`.
+  (TUNA, USTC, deepseek-harness-nix Cachix, cache.nixos.org) are set in
+  `modules/nix-config.nix` (the Cachix entry/key are global-trust and must be
+  kept in sync with the `deepseek-harness` input and `nixos-install.sh`).
 
 ## Structure
 
@@ -37,17 +39,31 @@ import order and the order lands in the generated fstab (and the drv hash).
   plus an entry in `flake.nix`. GPU module is chosen per host:
   `./modules/nvidia.nix` (dGPU, e.g. `omen`) or `./modules/intel-extra.nix`
   (iGPU, e.g. `hp`) — never both.
-- Flake inputs: `nixpkgs` (TUNA mirror), `home-manager`, `sops-nix` and `pi`
-  (GitHub: `earendil-works/pi`, `follows` this repo's nixpkgs). That input
+- Flake inputs: `nixpkgs` (TUNA mirror), `home-manager`, `sops-nix`, `pi`
+  (GitHub: `earendil-works/pi`, `follows` this repo's nixpkgs) and
+  `deepseek-harness` (GitHub: `Moraxyc/deepseek-harness.nix`, `follows` this
+  repo's nixpkgs; only `packages.<system>.dsh` is consumed, not opt-in bundles;
+  upstream CI auto-updates the default branch daily, so `nix flake update
+  deepseek-harness` should be reviewed; an update also pulls upstream code
+  plus local patches — at least `validatedHomePatch` on the dsh body, while
+  bundle patches are not consumed here; transitive `hercules-ci/flake-parts` and
+  `nix-systems/triplet` inputs execute code at eval time). The `pi` input
   tracks the `stable` branch, which upstream fast-forwards to the latest
   official tag; pin a `main` rev only as a temporary workaround when a
-  release's Nix build fails — see `flake.nix` for why and how. All three
-  GitHub inputs are on the "needs a proxy on a first install" list, and `pi`
+  release's Nix build fails — see `flake.nix` for why and how. All four
+  GitHub inputs are on the "needs a proxy on a first install" list; `pi`
   additionally pulls a fixed-output model catalog from `pi.dev` at build time
   (its npm dependencies come from the npm registry, pinned by `importNpmLock`);
-  see README's 网络问题 section. Unlike `sops.nix`, `home/shell/pi.nix` has no
-  `pathExists` switch: it is imported unconditionally by `home/shell.nix`, so
-  disabling it means commenting that import out. Per-extension config data lives
+  see README's 网络问题 section. Unlike `sops.nix`, `home/shell/pi.nix` and
+  `home/shell/deepseek-harness.nix` have no `pathExists` switch: both are
+  imported unconditionally by `home/shell.nix`, so disabling one means
+  commenting out that import (and the corresponding flake input). The
+  `deepseek-harness` Cachix substituter/key live in `modules/nix-config.nix`
+  and `nixos-install.sh` and must be kept in sync with that input; they are a
+  global signing trust (the key can sign any store path), and the cache
+  structurally misses while `nixpkgs.follows` changes the dependency closure,
+  at the cost of probing every store path's narinfo at that cache.
+  Per-extension config data lives
   in `home/shell/pi/extensions/` as nix expressions (`zentui.nix`,
   `web-search.nix`) that `pi.nix` serializes with `builtins.toJSON` into
   read-only `~/.pi/agent/` store links; edit the file and rebuild. Project

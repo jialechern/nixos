@@ -20,13 +20,20 @@
       substituters = [
         "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
         "https://mirrors.ustc.edu.cn/nix-channels/store"
-        # dsh 社区 flake 的二进制缓存 (见 flake.nix 的 deepseek-harness 输入)
+        # dsh 社区 flake 的二进制缓存 (见 flake.nix 的 deepseek-harness 输入;
+        # 该缓存 URL/公钥与 flake.nix、nixos-install.sh 的默认值需同步增删)。
+        # 注意: nixpkgs.follows 会改变依赖闭包, 上游 CI 按其 flake.lock 自锁的
+        # nixpkgs 构建 (当前上游 1e69be93 ≠ 本仓 08188e72), 当前 dsh 产物结构性
+        # 未命中 (narinfo 404, 已实测); 且 nix 会向该第三方缓存探测所有 store
+        # path 的 narinfo (已接受的隐私代价)。
         "https://deepseek-harness-nix.cachix.org"
       ];
       # 可信的公钥: 只列额外项 —— cache.nixos.org 的公钥由 nixpkgs 默认提供
       # (此选项是合并语义, 重复列只会在最终配置里出现两遍)
       trusted-public-keys = [
-        # dsh 社区 flake (Moraxyc/deepseek-harness.nix) 的 Cachix 公钥
+        # dsh 社区 flake (Moraxyc/deepseek-harness.nix) 的 Cachix 公钥。
+        # 注意 trusted-public-keys 是全局签名信任 (该 key 可签任意 store
+        # path, 不限于 dsh), 删除 deepseek-harness 输入时需一并删除。
         "deepseek-harness-nix.cachix.org-1:5NrkwLN9veNMhiINtU5ZeV4isXFhFsOwn6Ms7J1M+TA="
       ];
       # 允许使用 nix 的用户和组。root 由默认提供; @wheel 已覆盖本机唯一用户,

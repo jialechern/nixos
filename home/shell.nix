@@ -33,7 +33,7 @@
     # pi-coding-agent 配置 (包来自 flake.nix 的 pi 输入; 无代理首装时可注释本行)
     ./shell/pi.nix
 
-    # DeepSeek Harness Web UI + 常驻 systemd user unit (包来自 flake.nix 的 deepseek-harness 输入)
+    # DeepSeek Harness Web UI + 常驻 systemd user unit (包来自 flake.nix 的 deepseek-harness 输入; 无代理首装时可注释本行)
     ./shell/deepseek-harness.nix
   ]
   ++ (builtins.filter builtins.pathExists [

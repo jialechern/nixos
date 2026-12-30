@@ -17,9 +17,10 @@ CORES="0"
 TARGET_ROOT="/mnt"
 
 # 默认的 Substituters 和 Keys (使用清华源加速, USTC 作备用源;
-# 顺序与 modules/nix-config.nix 的运行期设置保持一致)
-DEFAULT_SUBSTITUTERS="https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.ustc.edu.cn/nix-channels/store https://cache.nixos.org"
-DEFAULT_KEYS="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+# 顺序与 modules/nix-config.nix 的运行期设置保持一致;
+# deepseek-harness-nix Cachix 条目需与 flake.nix 的 deepseek-harness 输入同步增删)
+DEFAULT_SUBSTITUTERS="https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.ustc.edu.cn/nix-channels/store https://deepseek-harness-nix.cachix.org https://cache.nixos.org"
+DEFAULT_KEYS="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= deepseek-harness-nix.cachix.org-1:5NrkwLN9veNMhiINtU5ZeV4isXFhFsOwn6Ms7J1M+TA="
 
 # 附加状态标志
 IMPURE=0
