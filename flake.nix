@@ -46,7 +46,8 @@
     # 只取官方 runtime (home/shell/deepseek-harness.nix 引用 packages.<system>.dsh),
     # 不碰其 opt-in 第三方 bundles; nixpkgs follows 本仓, 避免多下一份 nixpkgs。
     # 升级: `nix flake update deepseek-harness`。退路: #607731 合并后改回
-    # pkgs.deepseek-harness, 并删掉本 input 与 nix-config.nix 里的缓存项。
+    # pkgs.deepseek-harness, 并删掉本 input 与 nix-config.nix 里的缓存项
+    # (若届时 nixpkgs wrapper 仍不含 bwrap, 需补回 pkgs.bubblewrap)。
     deepseek-harness = {
       url = "github:Moraxyc/deepseek-harness.nix";
       inputs.nixpkgs.follows = "nixpkgs";

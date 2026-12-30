@@ -16,6 +16,10 @@
 #     (无图形会话) 时不启动; 要支持那种用法见下方 Install 注释。
 # 远程访问请用 SSH 端口转发, 不要改防火墙。
 #
+# Web UI 地址每次启动时打印在 user journal 中 (token 逐进程生成, 重启即失效;
+# 已认证浏览器的 cookie 仍有效: 签名密钥落盘, 默认 30 天, host-only);
+# 查看: journalctl --user -u deepseek-harness.service -o cat | grep 'dsh web:' | tail -n 1
+#
 # 关键路径 (都由 dsh 自己创建/写入, 不可用 home.file 管理):
 #   $DSH_HOME = ~/.dsh          默认家目录
 #   ~/.dsh/.credentials.yaml    API key 与 cookie 签名密钥明文落盘 (key 在 Web UI 里填)
@@ -26,92 +30,10 @@ let
   # 取自社区 flake (见 flake.nix 的 deepseek-harness 输入) 的官方 runtime;
   # 不用 overlay 是因为本仓只有这里消费它。
   dsh = inputs.deepseek-harness.packages.${pkgs.stdenv.hostPlatform.system}.dsh;
-
-  # --- dsh-url: 取当前这一轮可用的 Web UI 地址 ---
-  # dsh web 的 launch token 逐进程 randomBytes 生成, cookie 的签名密钥则落盘
-  # ($DSH_HOME/.credentials.yaml), 所以服务每重启 (含 systemctl --user restart)
-  # 一次旧 URL 就失效, 已认证的浏览器 cookie 却仍然有效; token 只能从 journal 里
-  # 取本次启动的播报 (它打在 stdout, 即 user journal)。
-  # 没认证过的浏览器直接开 http://localhost:3080/ 会提示 "authentication required",
-  # 就是没走过 token URL 这一趟 (cookie 的 host-only 细节见 usage())。
-  dshUrl = pkgs.writeShellApplication {
-    name = "dsh-url";
-    runtimeInputs = with pkgs; [
-      coreutils # cat / tail
-      gnugrep # grep
-      systemd # systemctl / journalctl
-      xdg-utils # xdg-open (-o)
-    ];
-    text = ''
-      # dsh-url: 打印 (或用 -o 打开) DeepSeek Harness Web UI 当前可用的带 token 地址
-
-      UNIT=deepseek-harness.service
-
-      usage() {
-        cat <<'EOF'
-      用法: dsh-url [-o|-h]
-        -o, --open   直接在默认浏览器中打开取到的地址
-        -h, --help   显示帮助
-
-      说明: token 在每次启动时重新生成, 旧地址随之失效; 已认证的浏览器 cookie
-            仍然有效 (签名密钥落盘, 默认 30 天), 过期、换浏览器或主机名时才需
-            重新认证。
-            本命令取的是本次启动播报的地址; 认证成功后请固定用同一个主机名
-            (cookie 为 host-only, localhost 与 127.0.0.1 互不通用)。
-      退出码: 0=成功, 1=服务未运行或日志里没有本次启动的播报, 2=参数错误
-      EOF
-      }
-
-      open=0
-      case "''${1:-}" in
-        "") ;;
-        -o | --open) open=1 ;;
-        -h | --help)
-          usage
-          exit 0
-          ;;
-        *)
-          printf 'dsh-url: 未知参数 %s\n' "$1" >&2
-          usage >&2
-          exit 2
-          ;;
-      esac
-
-      if ! systemctl --user is-active --quiet "$UNIT"; then
-        printf 'dsh-url: %s 未在运行 (先 systemctl --user start %s)\n' "$UNIT" "$UNIT" >&2
-        exit 1
-      fi
-
-      # Type=simple 下, dsh 打印 URL 之前 unit 就已 active。若只取 "最近一条",
-      # 重启后、新进程还没播报时会拿到上一次运行的过期 token; 按本次启动的
-      # InvocationID 过滤, 没有新播报就报错 (提示稍后重试) 而不是给死链接。
-      invocation="$(systemctl --user show -p InvocationID --value "$UNIT")"
-      url="$(journalctl --user -u "$UNIT" \
-        "_SYSTEMD_INVOCATION_ID=$invocation" -o cat --no-pager 2>/dev/null |
-        grep -oE 'https?://[^[:space:]]*token=[^[:space:]]*' | tail -n 1)" || url=""
-      if [ -z "$url" ]; then
-        printf 'dsh-url: %s 的日志里没有找到本次启动的 token 播报 (刚重启可稍后重试)\n' "$UNIT" >&2
-        exit 1
-      fi
-
-      if [ "$open" -eq 1 ]; then
-        exec xdg-open "$url"
-      fi
-      printf '%s\n' "$url"
-    '';
-  };
 in
 {
-  home.packages = [
-    dsh
-    dshUrl
-
-    # bubblewrap: dsh 的 Linux 沙箱 runner 链是 bwrap -> Landlock
-    # (packages/sandbox/sandbox-local, 用 spawnSync('bwrap') 走 PATH 探测),
-    # 而 nixpkgs 的 dsh wrapper 只往 PATH 里塞了 pnpm, 不含 bwrap; 不装就会退化到
-    # Landlock。两者都不可用时 dsh 是 fail closed (SANDBOX_UNAVAILABLE), 命令直接不跑。
-    pkgs.bubblewrap
-  ];
+  # dsh wrapper 已把 runtimeDeps (含 bubblewrap) 注入 PATH。
+  home.packages = [ dsh ];
 
   systemd.user.services.deepseek-harness = {
     Unit = {
@@ -148,8 +70,6 @@ in
       # 端口与监听地址保持上游默认 (127.0.0.1:3080), 因此不写 --port / --host。
       ExecStart = "${lib.getExe dsh} web --no-open";
 
-      # 每次重启 launch token 都会重新生成 (逐进程 randomBytes); 取新地址用本模块
-      # 安装的 dsh-url (加 -o 可直接在浏览器里打开), 已认证的浏览器 cookie 不受影响。
       Restart = "on-failure";
       RestartSec = 3;
     };
